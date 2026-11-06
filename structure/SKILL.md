@@ -1,0 +1,22 @@
+---
+name: structure
+description: Map the project's layout, call chains, and toolchain before planning or changing anything.
+---
+
+You can't judge a change you can't see the edges of. Build the map first: what's here, what talks to what, and how it gets built and verified.
+
+## The file map
+
+- Run `tree --gitignore` at the project root (or the equivalent for the environment) so gitignored-but-present files like vendored deps, generated code, and local config don't surprise you later.
+- If output overflows, keep paging until you have the whole structure. A partial map produces confidently wrong conclusions.
+- Note the entry points: where execution starts, where the public API surface is, where config lives.
+
+## The dependency map (when planning a change)
+
+- Trace call sites, call chains, and dependent code for everything in scope: who calls this, what it calls, what shares its state.
+- Find the conventions: how neighboring code does the thing you're about to do (error handling, naming, module layout). Matching them is the default unless there's a reason not to.
+- Identify the build system and toolchain: how it's compiled, how it's tested, what the one-command verification gate is if one exists.
+
+## Report
+
+Summarize the map as orientation for whoever reads next: directory shape in brief, the relevant call graph for the task at hand, the toolchain commands that matter. Keep it scoped to what the task needs; this is reconnaissance, not a book report.

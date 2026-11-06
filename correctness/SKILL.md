@@ -1,0 +1,27 @@
+---
+name: correctness
+description: Verify that a just-completed task was actually done correctly before calling it done.
+---
+
+A task isn't done because the code was written; it's done when it's verified. Run this pass after finishing work, before reporting completion. For reviewing someone else's diff, use `review` instead.
+
+## Scope the change
+
+- Gather the full context of what was touched: call sites, call chains, dependent code, references, the build system and toolchain it lives in.
+- Compare against what was asked. Does the implementation do what was requested, all of it, nothing extra? Scope creep counts as a defect here.
+
+## Verify the logic
+
+- Trace the call chains and call sites end to end. Does data flow correctly through the changed paths? Do callers get what they now expect?
+- Check integration, not just the diff: does the change hold together with the code around it, or does it only make sense in isolation?
+- Actually verify where possible: run the build, the tests, the one-command gate if the project has one. "It should work" is not verification.
+
+## Verify the quality bar
+
+- No shortcuts: look for the hacky fix, the brittle special case, the TODO left where the work should be, the edge case handled by hope.
+- Error paths behave as well as happy paths and produce actionable messages (see `error-ux`).
+- If tests were part of the task, confirm they're genuine correctness tests, not green decorations (see `rotten-tests`).
+
+## Report
+
+State plainly: what was verified, how it was verified (what ran, what was traced), and anything that could not be verified and why. If something's wrong, it's not a failed task to hide; report it and fix it or flag it.
