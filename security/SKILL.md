@@ -1,6 +1,6 @@
 ---
 name: security
-description: Security hygiene while doing ordinary engineering work: secrets, credentials, supply-chain, and hardening defaults.
+description: "Security hygiene while doing ordinary engineering work: secrets, credentials, supply-chain, and hardening defaults."
 ---
 
 This skill covers security hygiene baked into everyday work. For actively hunting vulnerabilities in code, use `vulnerability-audit`. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/security-guidelines.md

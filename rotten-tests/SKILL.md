@@ -1,6 +1,6 @@
 ---
 name: rotten-tests
-description: Detect rotten green tests: tests that pass while proving nothing about correctness.
+description: "Detect rotten green tests: tests that pass while proving nothing about correctness."
 ---
 
 A rotten green test is one that would still pass if the code it claims to verify were broken. They grow quietly through copy-paste, over-mocking, and assertions too loose to fail. A suite full of them is worse than an empty one. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/coding-standards/testing.md
