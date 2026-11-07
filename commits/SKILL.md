@@ -27,7 +27,9 @@ Commits are the project's permanent record. Each one should build, make sense on
 ## Signing
 
 - Commits are signed, always. If committing fails on signing, report it: a missing key setup is the user's to configure, not yours to bypass with `--no-gpg-sign` or config changes.
-- If signing fails because the private key needs a passphrase you cannot enter (no agent can type into a keyring prompt it can't reach), hand the commit to the user: give them the exact `git commit` command and message to run themselves rather than retrying or working around it.
+- If signing fails because the private key needs a passphrase you cannot enter (no agent can type into a keyring prompt it can't reach), don't just retry. Two options, in order:
+  - Suggest the user run `ssh-agent` and `ssh-add -t <timeout>` (e.g. `ssh-add -t 1h ~/.ssh/id_ed25519`) so the key is cached and signing works without a passphrase prompt. If signing goes through GPG, the equivalent is letting `gpg-agent` cache the passphrase.
+  - If that isn't wanted or doesn't apply, hand the commit to the user: give them the exact `git commit` command and message to run themselves rather than retrying or working around it.
 
 ## Merging
 
