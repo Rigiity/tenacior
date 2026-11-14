@@ -10,6 +10,7 @@ Practices to keep in mind while working:
 - Minimal trusted core: every dependency is an audit obligation and attack surface. Build from scratch when practical.
 - Readable code with meaningful names, idiomatic to the language in use. No rushed patches; core functionality is always intact.
 - Error messages should be descriptive and actionable, pointing the user toward a fix the way good compilers do.
+- After EVERY file edit or write, do a `review` and `correctness` pass on that change before moving on to the next step, to catch issues early rather than at the end of a task. If the skill is already invoked, apply it without re-invoking; only invoke if it hasn't been loaded yet.
 - Canonical protocols live at https://docs.rigiity.com and are fetchable as Markdown (append `.md` to any page URL; the full index is at https://docs.rigiity.com/llms.txt). Consult them instead of guessing policy.
 
 ## Skill index
