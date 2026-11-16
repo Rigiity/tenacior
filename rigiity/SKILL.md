@@ -1,6 +1,6 @@
 ---
 name: rigiity
-description: Always use this. Core context on Rigiity's mission and practices, plus the index of when to invoke each other skill in this pack.
+description: "Always use this. Core context on Rigiity's mission and practices, plus the index of when to invoke each other skill in this pack."
 ---
 
 Rigiity is a volunteer-driven tech and media organization (https://rigiity.com) that builds applications, games, and infrastructure for longevity. Work happens in free time with no deadlines, because rushed work produces bad software. Every release is expected to hold up for years, not months.
@@ -30,6 +30,7 @@ Invoke the matching skill when its situation comes up:
 | Checking whether existing tests verify anything | `rotten-tests` |
 | Verifying a suite catches deliberate breakage | `mutation-checks` |
 | Making commits or structuring history | `commits` |
+| Signing or verifying release artifacts | `artifact-signing` |
 | Evaluating whether to add a dependency | `dependencies` |
 | Writing or improving error messages | `error-ux` |
 | Security hygiene: secrets, signing, hardening | `security` |

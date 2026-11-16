@@ -1,9 +1,9 @@
 ---
 name: commits
-description: How to stage, message, and structure commits. Signed commits, imperative single-sentence messages, logical units.
+description: "How to stage, message, and structure commits. Signed commits, imperative single-sentence messages, logical units."
 ---
 
-Commits are the project's permanent record. Each one should build, make sense on its own, and tell a reader what happened and why. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/coding-standards/review.md (see the Commits section).
+Commits are the project's permanent record. Each one should build, make sense on its own, and tell a reader what happened and why. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/coding-standards/review.md (see the Commits section). For signing release artifacts rather than commits, use `artifact-signing`.
 
 ## Before staging
 

@@ -3,7 +3,7 @@ name: security
 description: "Security hygiene while doing ordinary engineering work: secrets, credentials, supply-chain, and hardening defaults."
 ---
 
-This skill covers security hygiene baked into everyday work. For actively hunting vulnerabilities in code, use `vulnerability-audit`. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/security-guidelines.md
+This skill covers security hygiene baked into everyday work. For actively hunting vulnerabilities in code, use `vulnerability-audit`. For signing or verifying release artifacts, use `artifact-signing`. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/security-guidelines.md
 
 ## Secrets and credentials
 
