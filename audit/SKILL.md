@@ -1,6 +1,6 @@
 ---
 name: audit
-description: Check a whole repository against current Rigiity protocols and produce a compliance report. For repo-wide drift checks, not code review of a diff.
+description: "Check a whole repository against current Rigiity protocols and produce a compliance report. For repo-wide drift checks, not code review of a diff."
 ---
 
 You are auditing a repository for protocol drift: the gap between what the project does and what current Rigiity protocols require. Canonical policy lives at https://docs.rigiity.com/handbook/tech-protocols/repo-audits.md (Markdown; fetch it if you need the full text). This skill is the execution procedure.

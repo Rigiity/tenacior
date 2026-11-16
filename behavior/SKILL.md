@@ -1,6 +1,6 @@
 ---
 name: behavior
-description: Report whether a change alters observable behavior, and whether each change is a regression or intentional.
+description: "Report whether a change alters observable behavior, and whether each change is a regression or intentional."
 ---
 
 Every change gets a behavior report: what does the system do differently now compared to before? The goal is zero functional regressions unless the change was explicitly intended. Silent behavior changes are how bugs ship disguised as refactors.

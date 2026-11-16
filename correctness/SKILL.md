@@ -1,6 +1,6 @@
 ---
 name: correctness
-description: Verify that a just-completed task was actually done correctly before calling it done.
+description: "Verify that a just-completed task was actually done correctly before calling it done."
 ---
 
 A task isn't done because the code was written; it's done when it's verified. Run this pass after finishing work, before reporting completion. For reviewing someone else's diff, use `review` instead.

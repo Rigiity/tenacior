@@ -1,6 +1,6 @@
 ---
 name: error-ux
-description: Write error messages that tell the user what happened, why, and what to do about it.
+description: "Write error messages that tell the user what happened, why, and what to do about it."
 ---
 
 A failure the user can't act on is a bug in itself. The bar is compiler-grade diagnostics like `rustc` produces: plain language about what went wrong, the specific thing involved, and a concrete suggestion for fixing it. "Error occurred" and bare stack traces aimed at users fail the bar.

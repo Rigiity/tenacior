@@ -1,6 +1,6 @@
 ---
 name: steps
-description: Outline the steps and substeps a task requires before implementing. The plan gets agreed on before code gets touched.
+description: "Outline the steps and substeps a task requires before implementing. The plan gets agreed on before code gets touched."
 ---
 
 Plans exist to get agreement before work starts, not to be a formality. Lay out what you'll do and why, in enough detail that the user can catch a wrong assumption before it becomes wrong code. Do not implement until the plan is confirmed.

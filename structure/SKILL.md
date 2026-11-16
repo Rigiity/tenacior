@@ -1,6 +1,6 @@
 ---
 name: structure
-description: Map the project's layout, call chains, and toolchain before planning or changing anything.
+description: "Map the project's layout, call chains, and toolchain before planning or changing anything."
 ---
 
 You can't judge a change you can't see the edges of. Build the map first: what's here, what talks to what, and how it gets built and verified.

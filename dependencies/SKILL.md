@@ -1,6 +1,6 @@
 ---
 name: dependencies
-description: Evaluate whether to add a dependency, audit it before adding, and pin it correctly.
+description: "Evaluate whether to add a dependency, audit it before adding, and pin it correctly."
 ---
 
 Every dependency is an audit obligation and attack surface that outlives the moment you add it. The default is the minimal trusted core: build from scratch when practical, and treat "add a package" as a decision that needs justification, not a reflex. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/security-guidelines.md (see evaluating dependencies and tools).

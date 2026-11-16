@@ -1,6 +1,6 @@
 ---
 name: mutation-checks
-description: Verify a test suite actually observes behavior by deliberately breaking the code and checking whether tests fail.
+description: "Verify a test suite actually observes behavior by deliberately breaking the code and checking whether tests fail."
 ---
 
 Mutation testing attacks the tests: make small deliberate changes to the code (mutants) and check whether any test fails. A mutant that survives means no test observes that change: a gap in the suite or a rotten test in disguise. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/coding-standards/testing.md

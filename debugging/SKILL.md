@@ -1,6 +1,6 @@
 ---
 name: debugging
-description: Track down a bug's root cause and fix it properly. Reproduce, isolate, diagnose, then fix and prove it.
+description: "Track down a bug's root cause and fix it properly. Reproduce, isolate, diagnose, then fix and prove it."
 ---
 
 Bugs are fixed at the root cause or not at all. A patch that silences a symptom moves the bug somewhere harder to find. Work through these phases in order; skipping ahead is how hours get wasted fixing the wrong thing.
