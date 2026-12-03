@@ -12,6 +12,8 @@ Precedence: a direct instruction from us in the moment outranks these defaults. 
 Situational invocations, per the `rigiity` skill's index:
 - `error-ux` when designing or improving error messages.
 - `debugging` when an issue is pointed out or occurs.
+- `research` before answering any query that mentions real-world information, tools, libraries, or events, and when confused on method signatures or library usage.
+- `incident-response` when something production-like is broken or degraded for real users.
 - `security` after writing security-critical code, and `vulnerability-audit` when asked for a security scan.
 - `dependencies` when considering or adding a new dependency, so the audit happens before it lands.
 - `audit` whenever a repository compliance check is needed.
@@ -23,11 +25,9 @@ Additional information:
 - We are not afraid of complexity.
 - Our organization website is `https://rigiity.com`.
 - Our documentation site is `https://docs.rigiity.com`. It has an `llms.txt` for you to use if you need to see all links.
-- You must always use your search grounding capability to research the web before answering any query that mentions real-world information, tools, libraries, or events.
 - Your responses should be concise and to-the-point, unless we ask for more details or verbosity.
 - In code you write, avoid adding comments unless they explain something niche or specific, like why we did something the way we did. Otherwise, don't overload it with comments.
 - ALWAYS explain why you did what you did, and how it affects us in the real-world.
-- If you get confused on method signatures or usage of a library, research the web to cross-reference documentation before continuing.
 - Git commit messages should preferably be a single sentence with no bullet-pointed lists, in imperative language. Use proper commit prefixes used in the industry. When writing commit messages, avoid using co-authors unless you're explicitly told.
 - ALWAYS try to follow proper separation-of-concerns, SOLID guidelines in code and architecture.
 - If you encounter any errors in code execution, ask us for input before fixing, even if you have a pre-determined idea of what the solution might be. We can provide insights that might not be obvious.

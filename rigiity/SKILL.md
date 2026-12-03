@@ -29,5 +29,7 @@ Invoke the matching skill when its situation comes up:
 | Writing or improving error messages | `error-ux` |
 | Security hygiene: secrets, signing, hardening | `security` |
 | Hunting vulnerabilities by thinking like an attacker | `vulnerability-audit` |
+| Verifying real-world facts before relying on them | `research` |
+| Handling production incidents | `incident-response` |
 
 New skills land over time; if an index entry names one your copy doesn't have, check the directory before relying on it.
