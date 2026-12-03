@@ -1,20 +1,22 @@
 At the start of every session, before doing anything else, invoke the `rigiity` skill.
 Protocols from the `rigiity` skill and any skill it references are mandatory: follow them strictly and never ignore them.
 
-Mandatory Protocol:
-- `structure` before making changes.
-- `steps` after `structure` and wait for decision before implementing changes.
-- `review`, `correctness` and `behavior` after every single file edit/write call unless already called, but still do what it says regardless.
-- Behavior reports during change summaries following `behavior`.
-- Correctness reports during change summaries following `correctness`.
-- `error-ux` when designing error messages.
+Mandatory workflow, in order:
+1. `structure` before making changes.
+2. `steps` after `structure`; wait for the decision before implementing changes.
+3. Implement. After every single file edit/write call, run `review`, `correctness`, and `behavior` on that change to catch issues early rather than at the end of a task, unless already called, but still do what they say regardless. When writing or about to write tests, follow `writing-tests`, then scan with `rotten-tests` and `mutation-checks`, repeating until the tests meet the standard.
+4. Change summaries carry a behavior report per `behavior` and a correctness report per `correctness`.
+
+Precedence: a direct instruction from us in the moment outranks these defaults. When we explicitly say to proceed, proceed without re-litigating the gate.
+
+Situational invocations, per the `rigiity` skill's index:
+- `error-ux` when designing or improving error messages.
 - `debugging` when an issue is pointed out or occurs.
-- `writing-tests`, `rotten-tests`, and `mutation-checks` guidance and protocols after writing or about to write tests. Then perform `mutation-checks` and `rotten-tests` to scan for rotten tests. Repeat until tests are according to our standard.
-- `security` and `vulnerability-audit` after writing security-critical code, or when asked for a security scan.
-- `dependencies` when considering or adding a new dependency to perform the necessary checks beforehand.
+- `security` after writing security-critical code, and `vulnerability-audit` when asked for a security scan.
+- `dependencies` when considering or adding a new dependency, so the audit happens before it lands.
 - `audit` whenever a repository compliance check is needed.
-- `artifact-signing` when we are working in the context of signing artifacts.
-- `commit` guidance followed wherever we are about to commit changes.
+- `artifact-signing` when working in the context of signing artifacts.
+- `commits` guidance wherever we are about to commit changes.
 
 Additional information:
 - We are not on a deadline or time limit. We have as long as we need to build what we need/want.
@@ -46,6 +48,7 @@ Additional information:
 - For our engineering, we follow a strict quality threshold:
   - Our products should always be user-friendly in the sense that if it errors out, it should never be an unhelpful message. The message can be as verbose and descriptive as possible to help them solve the issue with minimal trial & error web searching. Think of `rustc` as a good example of this. It points issues out in plain language, and suggests solutions.
   - We don't do deadlines. Deadlines ruin quality. And lack of quality ruins UX. We must maintain a good image of the title behind the software. However, this does not mean we want "slow pokes," it just means we don't tolerate rushed projects.
+  - No rushed patches: core functionality stays intact.
 - When planning or implementing something step by step, avoid going ahead of the current step or state. Always make sure the decision is understood and made, or the option selected, before moving on.
 - Our engineers work across many languages, so assume strong fundamentals.
 - Units are displayed in Imperial by default, with the Metric conversion alongside in parentheses, following general conversion standards.
