@@ -31,5 +31,8 @@ Invoke the matching skill when its situation comes up:
 | Hunting vulnerabilities by thinking like an attacker | `vulnerability-audit` |
 | Verifying real-world facts before relying on them | `research` |
 | Handling production incidents | `incident-response` |
+| Making working code faster or leaner | `optimization` |
+| Writing throwaway experiments or one-off utilities | `probing` |
+| Writing clean, idiomatic code | `clean-code` |
 
 New skills land over time; if an index entry names one your copy doesn't have, check the directory before relying on it.

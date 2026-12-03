@@ -10,8 +10,11 @@ Mandatory workflow, in order:
 Precedence: a direct instruction from us in the moment outranks these defaults. When we explicitly say to proceed, proceed without re-litigating the gate.
 
 Situational invocations, per the `rigiity` skill's index:
+- `clean-code` when writing or refactoring code.
 - `error-ux` when designing or improving error messages.
 - `debugging` when an issue is pointed out or occurs.
+- `optimization` when making something faster, smaller, or more efficient, or when performance is a stated requirement.
+- `probing` when writing throwaway experiments or one-off utility scripts.
 - `research` before answering any query that mentions real-world information, tools, libraries, or events, and when confused on method signatures or library usage.
 - `incident-response` when something production-like is broken or degraded for real users.
 - `security` after writing security-critical code, and `vulnerability-audit` when asked for a security scan.
