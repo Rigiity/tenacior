@@ -34,3 +34,7 @@ Commits are the project's permanent record. Each one should build, make sense on
 ## Merging
 
 - Fast-forward for routine alignment; `--no-ff` merge commits reserved for changes where the history should record that something significant landed. Ceremony scales with significance.
+
+## Pushing
+
+- Commits stay local until the user says otherwise. Never push to a remote without explicit permission; pushing is a separate decision from committing and doesn't ride along with it.
