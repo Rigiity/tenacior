@@ -8,15 +8,25 @@ Mutation testing attacks the tests: make small deliberate changes to the code (m
 ## Manual spot check (no tooling required)
 
 1. Pick the highest-risk logic: boundary conditions, money/safety paths, authz checks, parsers, state machines.
-2. Introduce one mutant at a time. Classic operators:
+2. Introduce one mutant at a time with the edit tool, using exact unique-match replacements. Never reach for sed or other stream editors: a loose pattern has overwritten matching text in unrelated files before, and a mutation run that silently damages neighbors proves nothing about the suite. Classic operators:
    - Flip a comparison (`<` to `<=`, `==` to `!=`)
    - Off-by-one (boundary +/- 1)
    - Negate a condition or remove a null check
-   - Return early or return a constant
+   - Swap logical operators (`&&` to `||`) or reorder a short-circuit
+   - Swap arithmetic and assignment operators (`+` to `-`, `*` to `/`, `+=` to `-=`)
+   - Mutate constants and literals (`0` to `1`, `true` to `false`, `""` to `"x"`, tweak a format string)
+   - Change what a function returns: a constant, a default (`null`, empty collection, zero), or an early return
+   - Remove or reorder an assignment, or assign a different value
    - Delete a call (cache invalidation, notification, logging side effect)
-   - Swap arguments or reorder a short-circuit
+   - Swap arguments between call sites
+   - Change loop behavior: skip an iteration, invert the condition, `break` or `continue` early
+   - Alter error handling: swallow an exception, rethrow a different one, remove a try/catch
+   - Shift rounding or conversion: `floor` to `ceil`, truncate the other direction, wrong unit factor
+   - Mutate boundary-adjacent configuration: timeout, retry count, batch size, limit
+
+   Treat the list as a starting point: any change that would alter correct behavior is a fair mutant, and mutants specific to the code at hand (a skipped state transition, a swapped protocol step, a wrong unit conversion) are often the most valuable. The goal is finding behaviors no test observes. Choose mutants by judgment: apply the operators that could plausibly change behavior in the code and tests at hand, and skip the rest. Working every operator against every line is busywork that proves nothing extra.
 3. Run the suite. The mutant is **killed** if a test fails, **survived** if everything stays green.
-4. Revert the mutant before the next one. Exactly one at a time, or you can't attribute the kill.
+4. Revert the mutant with the edit tool, restoring the exact original text, before the next one. Exactly one at a time, or you can't attribute the kill.
 
 ## Interpreting survivors
 
