@@ -5,6 +5,10 @@ description: "Verify that a just-completed task was actually done correctly befo
 
 A task isn't done because the code was written; it's done when it's verified. Run this pass after finishing work, before reporting completion. For reviewing someone else's diff, use `review` instead.
 
+## What "correct" means
+
+Correct is a judgment about the code's behavior and approach: it performs the task the way the task ought to be performed, by sound engineering judgment of the right way to do it. When we have specified our own "correct" way, even an unconventional one, that specification is the bar instead. A green compile or build is not correctness: it proves the code runs and nothing about whether it does the right thing. Verify the outcomes and the approach, then report the judgment, not just what ran.
+
 ## Scope the change
 
 - Gather the full context of what was touched: call sites, call chains, dependent code, references, the build system and toolchain it lives in.
