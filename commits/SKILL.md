@@ -5,6 +5,10 @@ description: "How to stage, message, and structure commits. Signed commits, impe
 
 Commits are the project's permanent record. Each one should build, make sense on its own, and tell a reader what happened and why. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/coding-standards/review.md (see the Commits section). For signing release artifacts rather than commits, use `artifact-signing`.
 
+## Ask first
+
+Never commit without the user's explicit go-ahead. When the work looks ready, propose the commit (the message and what would go in it) and wait for their judgment. Readiness is the user's call: their review or sign-off may still be pending even when the diff looks finished to you. Asking costs one message; a premature commit costs a rewrite or a revert.
+
 ## Before staging
 
 - Review your own diff first (`git status`, `git diff` for unstaged, `git diff --staged` for staged). Know exactly what you're about to record.
@@ -38,3 +42,8 @@ Commits are the project's permanent record. Each one should build, make sense on
 ## Pushing
 
 - Commits stay local until the user says otherwise. Never push to a remote without explicit permission; pushing is a separate decision from committing and doesn't ride along with it.
+- Never suggest, remind, or ask about pushing. The user tracks their own ahead-of-main state and pushes when they decide it's time. Silence is the default, even many commits ahead.
+
+## Next in the chain
+
+- The change summary accompanying the work carries a behavior report per `behavior` and a correctness report per `correctness`.

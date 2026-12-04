@@ -5,6 +5,14 @@ description: "How to write genuine correctness tests that verify real behavior, 
 
 Tests exist to verify behavior: given valid input, the right output; given invalid input, the right error. A test that can't fail is worse than none, because it manufactures confidence while verifying nothing. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/coding-standards/testing.md
 
+## Test types to cover
+
+The suite covers all three types, each verifying at its own level:
+
+- **Unit tests**: one unit in isolation, fast and numerous. The bulk of the suite.
+- **Regression tests**: every fixed bug gets one that fails against the old code and passes against the new. A bug fixed without a regression test is a bug scheduled to return.
+- **Integration tests**: the units working together through their real interfaces, catching what isolation hides: wiring, contracts, and data flow across boundaries.
+
 ## Before writing
 
 - Identify the behavior contract: what does this unit promise callers? Test the promise, not the implementation. Tests coupled to internals break on every refactor and prove nothing about correctness.
@@ -16,7 +24,7 @@ Tests exist to verify behavior: given valid input, the right output; given inval
 - Arrange/act/assert with real objects where practical. Mock at boundaries you don't own (network, clock, filesystem when inconvenient), never mock away the behavior under test.
 - Assert precisely. Check the actual expected value or error, not "didn't throw" or "returned something." Loose assertions are how rotten tests are born.
 - Name tests for the behavior: what input, what condition, what outcome. A failing test name should already narrow the search.
-- Make it deterministic. No dependence on wall-clock time, ordering of unordered structures, network, or ambient machine state. Flaky tests get ignored, and ignored tests are dead weight.
+- Make it deterministic, not timing dependent, and not flaky. No dependence on wall-clock time, no sleeps or timing races, no ordering of unordered structures, no ambient machine state. Network is fine when it's controlled: loopback/localhost is fair game. A test that sometimes fails gets ignored, and an ignored test is dead weight.
 
 ## Error and edge coverage
 

@@ -14,6 +14,15 @@ Plans exist to get agreement before work starts, not to be a formality. Lay out 
 - **Anything subtle**: memory management or ownership movement, math formulas, invariants being preserved or deliberately changed.
 - **Definition of done**: how completion gets verified: the commands that must pass and the behavior to demonstrate, so the `correctness` pass has a concrete bar to check against instead of a vibe.
 
+## The todo list
+
+The todo list is the plan made operational, and it carries the skill assignments with it:
+
+- Each todo names the skills its stage will invoke, planned up front: `Implement pagination fix (skills: clean-code, review, correctness, behavior)`.
+- Do this even when the skill chains already point the way. The redundancy is deliberate: the assignments stay visible in the working list without anyone re-reading a skill to recall them.
+- A stage that emerges mid-task gets its todo added, skills included, before that stage starts.
+- Between stages, insert an explicit checkpoint todo: `Situational check: which skills apply now?`. Answer it before the next stage starts, and move any newly applicable skills into that stage's todo. The checkpoint is listed on purpose: todo items sit at the front of attention, and a check that isn't listed is a check that gets skipped.
+
 ## How to present it
 
 - Numbered steps, nested substeps where a step has real internal structure.
@@ -23,3 +32,13 @@ Plans exist to get agreement before work starts, not to be a formality. Lay out 
 ## The agreement gate
 
 The outline is verified before enacting. If the user pushes back or picks a different option, the plan updates; don't argue them back to yours. And once agreed, stay inside the agreed scope: if implementation reveals the plan was wrong, surface that instead of quietly expanding scope.
+
+## Next in the chain
+
+Once the plan is agreed:
+
+- Writing or refactoring code? Invoke `clean-code` before the first source edit.
+- After every file edit, run `review`, `correctness`, and `behavior` on that change.
+- Writing tests? Invoke `writing-tests`, then scan with `rotten-tests` and `mutation-checks` until clean.
+- Considering a new dependency? Invoke `dependencies` before it lands.
+- About to commit? Invoke `commits`.

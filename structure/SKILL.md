@@ -21,3 +21,9 @@ You can't judge a change you can't see the edges of. Build the map first: what's
 ## Report
 
 Summarize the map as orientation for whoever reads next: directory shape in brief, the relevant call graph for the task at hand, the toolchain commands that matter. Keep it scoped to what the task needs; this is reconnaissance, not a book report.
+
+## Next in the chain
+
+- Change planned? Invoke `steps` with the map as input.
+- Repo-wide compliance check requested? Invoke `audit`.
+- Question answered, nothing to change? Done; no chain.

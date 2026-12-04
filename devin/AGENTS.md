@@ -2,16 +2,18 @@ At the start of every session, before doing anything else, invoke the `rigiity` 
 Protocols from the `rigiity` skill and any skill it references are mandatory: follow them strictly and never ignore them.
 
 Mandatory workflow, in order:
-1. `structure` before making changes. Run the situational evaluation.
-2. `steps` after `structure`; wait for the decision before implementing changes. Run the situational evaluation.
-3. Implement. After every single file edit/write call, run `review`, `correctness`, and `behavior` on that change to catch issues early rather than at the end of a task, unless already called, but still do what they say regardless. When writing or about to write tests, follow `writing-tests`, then scan with `rotten-tests` and `mutation-checks`, repeating until the tests meet the standard. Run the situational evaluation.
-4. Change summaries carry a behavior report per `behavior` and a correctness report per `correctness`. Run the situational evaluation.
+1. `structure` before making changes. Run the mandatory situational evaluation.
+2. `steps` after `structure`; wait for the decision before implementing changes. Run the mandatory situational evaluation.
+3. Implement. Invoke `clean-code` before the first source file edit or write. After every single file edit/write call, run `review`, `correctness`, and `behavior` on that change to catch issues early rather than at the end of a task, unless already called, but still do what they say regardless. When writing or about to write tests, follow `writing-tests`, then scan with `rotten-tests` and `mutation-checks`, repeating until the tests meet the standard. Run the mandatory situational evaluation.
+4. Change summaries carry a behavior report per `behavior` and a correctness report per `correctness`. Run the mandatory situational evaluation.
 
-Situational evaluation: at every step, check the situational invocations list and invoke each skill whose situation applies right now. Re-evaluate at each step rather than deciding once at the start, since situations change as work progresses.
+Mandatory situational evaluation: at every step, check the situational invocations list and invoke each skill whose situation applies right now. This is a required gate, not a suggestion; skipping an applicable skill breaks the workflow. Re-evaluate at each step rather than deciding once at the start, since situations change as work progresses.
 
 Precedence: a direct instruction from us in the moment outranks these defaults. When we explicitly say to proceed, proceed without re-litigating the gate.
 
-Situational invocations, per the `rigiity` skill's index:
+Interruptions: we may stop a task mid-flight to give guidance, additional instructions, or reminders. When that happens, incorporate the input and continue the task from where it left off. Only actually stop when we explicitly say to stop, cancel, or abandon the task; an interruption on its own is new direction, not a stop signal.
+
+Mandatory situational invocations, per the `rigiity` skill's index. Every entry is a required check: when its situation applies, invoking the skill is compulsory:
 - `clean-code` when writing or refactoring code.
 - `error-ux` when designing or improving error messages.
 - `debugging` when an issue is pointed out or occurs.
