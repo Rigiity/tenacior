@@ -35,3 +35,7 @@ Bugs are fixed at the root cause or not at all. A patch that silences a symptom 
 - Rubber-duck it: write out what you believe the code does, step by step. The step where belief and reality diverge is the bug.
 
 Related: the `writing-tests` skill for building the regression test properly, and `error-ux` if the fix surfaces a failure the user can hit.
+
+## Next in the chain
+
+- Fixed and proven? Regression test from the minimal repro via `writing-tests`, then the post-edit checks (`review`, `correctness`, `behavior`) on the fix.

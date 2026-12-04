@@ -29,3 +29,8 @@ Standing order: a confirmed rotten test is deleted or rewritten to genuinely ver
 - **Rewrite**: the behavior matters and needs a real test (use the `writing-tests` skill).
 - **Delete**: the test verifies nothing and the behavior is either trivial or covered elsewhere.
 - **Reclassify**: it has value as a change detector or smoke check but is labeled/used as a correctness test.
+
+## Next in the chain
+
+- Rewrites go through `writing-tests`, and a rewritten test proves itself via `mutation-checks`.
+- Suite clean? Back to the task that prompted the scan.

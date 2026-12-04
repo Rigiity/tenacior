@@ -27,3 +27,7 @@ An incident is anything production-like that is broken or degraded for real user
 - Blameless postmortem: the question is what let the failure happen, never who. Every incident closes with at least one concrete hardening step, or an explicit statement that none is warranted.
 
 Related: `debugging` for root-cause discipline, `security` for suspected compromises, `artifact-signing` when a bad artifact was the cause.
+
+## Next in the chain
+
+- Incident closed? The permanent fix follows the normal bar: regression test via `writing-tests`, post-edit checks (`review`, `correctness`, `behavior`), `commits` for the record, and the postmortem's hardening step becomes a tracked task.

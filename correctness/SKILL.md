@@ -29,3 +29,8 @@ Correct is a judgment about the code's behavior and approach: it performs the ta
 ## Report
 
 State plainly: what was verified, how it was verified (what ran, what was traced), and anything that could not be verified and why. If something's wrong, it's not a failed task to hide; report it and fix it or flag it.
+
+## Next in the chain
+
+- Something failed verification? Fix it: `debugging` for root-cause work, `clean-code` for the fix, then re-verify.
+- All verified? The report stands in the change summary; `commits` when the work is ready to record.

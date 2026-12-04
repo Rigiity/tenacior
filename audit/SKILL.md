@@ -45,3 +45,7 @@ End with exactly one:
 - **Not worth bringing forward**: if the project fails badly and is dormant, say so. That is an archiving recommendation per https://docs.rigiity.com/handbook/offboarding/archiving-projects.md, not a repair project.
 
 Never silently fix findings during the audit. Report them; remediation is a separate, approved step.
+
+## Next in the chain
+
+- Report delivered? Remediation is a separate approved step: agreed tasks then run the normal workflow (`structure`, then `steps`).

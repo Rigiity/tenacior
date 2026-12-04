@@ -24,3 +24,7 @@ Clean code is what makes a codebase hold up for years: the next reader, often us
 - Tooling enforces what memory cannot: run the project's formatter and linters, and if the project has none, proposing one follows the `structure` skill's verification-gate rule.
 
 Related: `review` for catching what slipped through, `research` for looking up a language's conventions, `error-ux` for the messages errors carry, `structure` for map-first changes.
+
+## Next in the chain
+
+- Code written? The post-edit checks follow: `review`, `correctness`, and `behavior` on the change.

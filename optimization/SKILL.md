@@ -33,3 +33,7 @@ Optimization done by intuition wastes time and damages code. The bottleneck live
 - Behavior stays identical unless the change is explicitly intentional, per the `behavior` skill. Correctness is never traded for speed.
 
 Related: `correctness` for the bar the optimized code still has to meet, `behavior` for reporting what changed, `structure` for mapping before touching, `steps` for planning the work and its definition of done.
+
+## Next in the chain
+
+- Win verified with numbers? `behavior` confirms nothing unintentional changed, `correctness` confirms the bar still holds, then `commits` when it's ready to record.

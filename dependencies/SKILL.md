@@ -35,3 +35,7 @@ If a dependency is warranted, audit before adding:
 ## When a dependency goes bad
 
 If you discover an existing dependency is abandoned, compromised, or pulling weight far beyond its use, report it as a finding with options (replace, vendor the used portion, write the small part ourselves) rather than silently swapping it.
+
+## Next in the chain
+
+- Dependency landed? Code using it follows `clean-code`; `security` applies when it touches untrusted input, secrets, or the supply chain.

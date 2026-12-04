@@ -42,3 +42,8 @@ Where the project's language has mutation tooling (see https://docs.rigiity.com/
 ## Scope discipline
 
 Mutation runs are expensive; aim them where they pay. Critical modules and recently changed code earn the check. Don't mutation-test the whole repo by default, and never report a raw kill percentage without listing which mutants survived and what was done about them.
+
+## Next in the chain
+
+- Survivors? Kill them with a real test (`writing-tests`) or confirm the covering test isn't rotten (`rotten-tests`); equivalent mutants get dismissed with the reason stated.
+- All killed or dismissed? The suite is proven; back to the task.

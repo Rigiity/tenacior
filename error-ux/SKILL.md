@@ -29,3 +29,7 @@ A failure the user can't act on is a bug in itself. The bar is compiler-grade di
 
 - Trigger the failure once and read the message as a user would. Could they act on it without reading the source? If not, it's not done.
 - Error paths get tested like happy paths: assert the error surfaces with a message that helps, per the `writing-tests` skill.
+
+## Next in the chain
+
+- Message improved? Trigger it once and read it as a user would, then the error path gets a test per `writing-tests` and the change gets the post-edit checks (`review`, `correctness`, `behavior`).

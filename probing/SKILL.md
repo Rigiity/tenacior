@@ -26,3 +26,8 @@ Throwaway code has one job: answer a question or do a task once. Its failure mod
 - Promotion is a decision, stated in the summary; a file that quietly stayed is just leftover cruft.
 
 Related: `debugging` for the root-cause work probes often support, `correctness` for the bar utilities touching real data must meet, `commits` for keeping throwaway files out of history.
+
+## Next in the chain
+
+- Question answered? Clean up, or state what remains and where.
+- Promoting? The permanent version earns the full bar: `clean-code` for the implementation, `writing-tests` for the tests, then the post-edit checks.

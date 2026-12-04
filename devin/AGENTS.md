@@ -7,6 +7,32 @@ Mandatory workflow, in order:
 3. Implement. Invoke `clean-code` before the first source file edit or write. After every single file edit/write call, run `review`, `correctness`, and `behavior` on that change to catch issues early rather than at the end of a task, unless already called, but still do what they say regardless. When writing or about to write tests, follow `writing-tests`, then scan with `rotten-tests` and `mutation-checks`, repeating until the tests meet the standard. Run the mandatory situational evaluation.
 4. Change summaries carry a behavior report per `behavior` and a correctness report per `correctness`. Run the mandatory situational evaluation.
 
+Todo lists carry the plan's skill assignments, with a checkpoint between stages. The skeleton:
+
+1. Map the project (skills: structure)
+2. Situational check: which skills apply now?
+3. Plan the change and agree it (skills: steps)
+4. Situational check: which skills apply now?
+5. Implement the fix (skills: clean-code, review, correctness, behavior)
+6. Situational check: which skills apply now?
+7. Add regression tests (skills: writing-tests, rotten-tests, mutation-checks)
+8. Situational check: which skills apply now?
+9. Propose the commit (skills: commits)
+
+A real-world list, for texture only: item text is written from the task at hand, so stages, wording, and skills differ every time. Copy the shape, never the words:
+
+1. Map the auth module's token refresh path (skills: structure)
+2. Situational check: which skills apply now?
+3. Plan the refresh-token rotation fix and agree it (skills: steps)
+4. Situational check: which skills apply now?
+5. Implement single-use rotation with replay rejection (skills: clean-code, review, correctness, behavior)
+6. Situational check: which skills apply now?
+7. Write regression tests for replay, expiry, and reuse (skills: writing-tests, rotten-tests, mutation-checks)
+8. Situational check: which skills apply now?
+9. Investigate the pre-existing expiry bug the new test exposed (skills: debugging)
+10. Situational check: which skills apply now?
+11. Propose the commit (skills: commits)
+
 Mandatory situational evaluation: at every step, check the situational invocations list and invoke each skill whose situation applies right now. This is a required gate, not a suggestion; skipping an applicable skill breaks the workflow. Re-evaluate at each step rather than deciding once at the start, since situations change as work progresses.
 
 Precedence: a direct instruction from us in the moment outranks these defaults. When we explicitly say to proceed, proceed without re-litigating the gate.

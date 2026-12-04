@@ -27,3 +27,8 @@ If there are no behavior changes, say so plainly rather than listing nothing.
 
 - When intent is ambiguous, ask rather than guessing which side of the line a change falls on. An "intentional" label is a claim, not a convenience.
 - Changes nobody requested (drive-by fixes, opportunistic cleanups) get flagged even if they're improvements, since they belong in the report either way.
+
+## Next in the chain
+
+- ❌ Regression found? Fix it before moving on: `debugging` for the cause, `clean-code` for the fix, then a fresh behavior report.
+- No regressions? The report stands in the change summary; `commits` when the work is ready to record.

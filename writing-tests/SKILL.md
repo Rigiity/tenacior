@@ -35,3 +35,8 @@ The suite covers all three types, each verifying at its own level:
 
 - Only write a test that can reliably verify the behavior. If the code genuinely resists testing (hardware paths, GUI behavior), say so and cover it with manual verification instead of a fake test.
 - After writing, sanity-check the test: would it fail if the code were broken in the obvious way? If you're not sure, break the code on purpose once and watch it fail. That's the cheap version of a mutation check, and the `mutation-checks` skill has the full procedure.
+
+## Next in the chain
+
+- Tests written? Scan with `rotten-tests`, then prove they observe behavior with `mutation-checks`; repeat until clean.
+- A test exposed a real bug? That's `debugging` territory.

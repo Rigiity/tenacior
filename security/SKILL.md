@@ -32,3 +32,7 @@ This skill covers security hygiene baked into everyday work. For actively huntin
 ## Reporting
 
 Security findings get reported with impact and reproduction, same rigor as `review` findings. If something looks exploitable but you can't confirm it, say so and what would settle it; don't bury it.
+
+## Next in the chain
+
+- Findings reported? Fixes are code changes (`clean-code`), and a deeper hunt over the touched surface is `vulnerability-audit` when warranted.

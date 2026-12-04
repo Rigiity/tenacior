@@ -24,3 +24,7 @@ SEO content farms and AI-generated summary blogs rank well and lie fluently. An 
 ## Reporting
 
 When research changes a decision, cite the source in the summary: URL, version, and date, so the next person can re-check instead of re-research.
+
+## Next in the chain
+
+- Facts verified and cited? Return to the task with the sources in hand; a dependency decision they settled goes through `dependencies`.

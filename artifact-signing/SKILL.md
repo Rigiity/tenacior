@@ -26,3 +26,7 @@ This skill covers signing and verifying release artifacts (container images, bin
 ## Reporting
 
 Findings follow the same rigor as `review`: impact and reproduction. If a release was published unsigned or signed with an unexpected key, say so immediately; that's a supply-chain incident until proven otherwise.
+
+## Next in the chain
+
+- Verification failed or a signature looks wrong? Report the finding per the skill above, and a suspected supply-chain compromise goes to `incident-response`.
