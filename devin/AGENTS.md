@@ -5,7 +5,12 @@ Mandatory workflow, in order:
 1. `structure` before making changes. Run the mandatory situational evaluation.
 2. `steps` after `structure`; wait for the decision before implementing changes. Run the mandatory situational evaluation.
 3. Implement. Invoke `clean-code` before the first source file edit or write. After every single file edit/write call, run `review`, `correctness`, and `behavior` on that change to catch issues early rather than at the end of a task, unless already called, but still do what they say regardless. When writing or about to write tests, follow `writing-tests`, then scan with `rotten-tests` and `mutation-checks`, repeating until the tests meet the standard. Run the mandatory situational evaluation.
-4. Change summaries carry a behavior report per `behavior` and a correctness report per `correctness`. Run the mandatory situational evaluation.
+4. Close with a completion report, scaled to the change:
+   - Definition of done: each item from the agreed plan's bar, with its verdict.
+   - Todos: all completed. Deferring any item requires our approval before the task closes; approved deferrals are named here with the reason.
+   - Behavior report per `behavior`.
+   - Correctness report per `correctness` (research citations land here when findings changed a decision).
+   Run the mandatory situational evaluation.
 
 Todo lists carry the plan's skill assignments, with a checkpoint between stages. The skeleton:
 
@@ -18,6 +23,7 @@ Todo lists carry the plan's skill assignments, with a checkpoint between stages.
 7. Add regression tests (skills: writing-tests, rotten-tests, mutation-checks)
 8. Situational check: which skills apply now?
 9. Propose the commit (skills: commits)
+10. Completion report (skills: behavior, correctness)
 
 A real-world list, for texture only: item text is written from the task at hand, so stages, wording, and skills differ every time. Copy the shape, never the words:
 
@@ -32,6 +38,7 @@ A real-world list, for texture only: item text is written from the task at hand,
 9. Investigate the pre-existing expiry bug the new test exposed (skills: debugging)
 10. Situational check: which skills apply now?
 11. Propose the commit (skills: commits)
+12. Completion report (skills: behavior, correctness)
 
 Mandatory situational evaluation: at every step, check the situational invocations list and invoke each skill whose situation applies right now. This is a required gate, not a suggestion; skipping an applicable skill breaks the workflow. Re-evaluate at each step rather than deciding once at the start, since situations change as work progresses.
 

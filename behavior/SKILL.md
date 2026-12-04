@@ -31,4 +31,4 @@ If there are no behavior changes, say so plainly rather than listing nothing.
 ## Next in the chain
 
 - ❌ Regression found? Fix it before moving on: `debugging` for the cause, `clean-code` for the fix, then a fresh behavior report.
-- No regressions? The report stands in the change summary; `commits` when the work is ready to record.
+- No regressions? The report carries into the completion report; `commits` when the work is ready to record.

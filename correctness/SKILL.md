@@ -33,4 +33,4 @@ State plainly: what was verified, how it was verified (what ran, what was traced
 ## Next in the chain
 
 - Something failed verification? Fix it: `debugging` for root-cause work, `clean-code` for the fix, then re-verify.
-- All verified? The report stands in the change summary; `commits` when the work is ready to record.
+- All verified? The report carries into the completion report; `commits` when the work is ready to record.
