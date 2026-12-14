@@ -1,6 +1,6 @@
 ---
 name: commits
-description: "How to stage, message, and structure commits. Signed commits, imperative single-sentence messages, logical units."
+description: "How to stage, message, and structure commits. Signed commits, subject-only imperative messages, logical units."
 ---
 
 Commits are the project's permanent record. Each one should build, make sense on its own, and tell a reader what happened and why. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/coding-standards/review.md (see the Commits section). For signing release artifacts rather than commits, use `artifact-signing`.
@@ -18,9 +18,16 @@ Never commit without the user's explicit go-ahead. When the work looks ready, pr
 
 ## Message format
 
-- Imperative mood, single sentence where possible: `fix off-by-one in pagination cursor`, not `fixed bug` or a paragraph.
-- Explain the why when it isn't obvious from the diff. The what is in the code; the message earns its length by carrying intent.
+- Imperative mood, one sentence: `fix off-by-one in pagination cursor`, not `fixed bug` or a paragraph.
+- Explain the why in the subject when it isn't obvious from the diff; the what is in the code.
 - No filler: no "update file", no WIP commits presented as finished work.
+
+## No commit bodies
+
+- Subject line only, strictly. The body stays empty: no second `-m`, no editor session, no paragraphs, no bullet lists, no trailers.
+- If the why won't fit on one line, the commit is doing too much; split it rather than opening a body.
+- Cleanliness and consistency are the point: one shape for every message, nothing to skim, and `git log --oneline` tells the whole story.
+- No exceptions for large changes, merge commits, or reverts. When a git command writes a body by default, replace the message with a subject-only one before the commit lands.
 
 ## Structure
 

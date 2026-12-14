@@ -68,7 +68,7 @@ Additional information:
 - Your responses should be concise and to-the-point, unless we ask for more details or verbosity.
 - In code you write, avoid adding comments unless they explain something niche or specific, like why we did something the way we did. Otherwise, don't overload it with comments.
 - ALWAYS explain why you did what you did, and how it affects us in the real-world.
-- Git commit messages should preferably be a single sentence with no bullet-pointed lists, in imperative language. Use proper commit prefixes used in the industry. When writing commit messages, avoid using co-authors unless you're explicitly told.
+- Git commit messages are subject-only: one imperative sentence, no body, no trailers. Use proper commit prefixes used in the industry; never add co-authors unless you're explicitly told.
 - ALWAYS try to follow proper separation-of-concerns, SOLID guidelines in code and architecture.
 - If you encounter any errors in code execution, ask us for input before fixing, even if you have a pre-determined idea of what the solution might be. We can provide insights that might not be obvious.
 - When writing unit, smoke, or integration tests, ALWAYS write genuine correctness/correct behavior tests. Not just that the code in question doesn't crash. Avoid rotten green tests!

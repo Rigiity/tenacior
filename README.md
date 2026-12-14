@@ -25,7 +25,7 @@ The installer copies `devin/AGENTS.md` into the agent's global config (`~/.confi
 - One `SKILL.md` per skill directory, with quoted `name` and `description` frontmatter (colons break unquoted values). The installers auto-detect skills; no registry update needed for them.
 - `rigiity/SKILL.md` is the pack's root index: every skill gets a row in its table.
 - Skills end with a `## Next in the chain` section naming the skills to invoke next given what just happened; the situational list in `devin/AGENTS.md` stays the canonical index.
-- Commits: SSH-signed, conventional prefixes (`feat:`, `fix:`, `chore:`), single imperative sentence.
+- Commits: SSH-signed, conventional prefixes (`feat:`, `fix:`, `chore:`), one imperative subject line, no body.
 - Line endings are pinned in `.gitattributes`: `*.sh` stays LF, `*.bat` gets CRLF.
 
 ### Adding a skill

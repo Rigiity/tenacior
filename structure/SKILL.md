@@ -7,6 +7,7 @@ You can't judge a change you can't see the edges of. Build the map first: what's
 
 ## The file map
 
+- Read the README first, before the tree: it states what the project is, how it is built and verified, and the conventions the directory listing cannot show. If it is missing, stale, or silent on the toolchain, note that as a gap instead of guessing.
 - Run `tree --gitignore` at the project root (or the equivalent for the environment) so gitignored-but-present files like vendored deps, generated code, and local config don't surprise you later.
 - If output overflows, keep paging until you have the whole structure. A partial map produces confidently wrong conclusions.
 - Note the entry points: where execution starts, where the public API surface is, where config lives.
