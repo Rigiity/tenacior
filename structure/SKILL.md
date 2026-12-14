@@ -12,6 +12,11 @@ You can't judge a change you can't see the edges of. Build the map first: what's
 - If output overflows, keep paging until you have the whole structure. A partial map produces confidently wrong conclusions.
 - Note the entry points: where execution starts, where the public API surface is, where config lives.
 
+## Recent history
+
+- Check the last few commits (`git log -n 5 --oneline`) before finishing the map. Recent history shows what changed, what the current work builds on, and which conventions recent changes followed.
+- Read the messages, not just the tree: the subject line records intent the tree cannot show. If the task touches a specific area, narrow the check with `git log -n 5 --oneline -- <path>`.
+
 ## The dependency map (when planning a change)
 
 - Trace call sites, call chains, and dependent code for everything in scope: who calls this, what it calls, what shares its state.
@@ -21,7 +26,7 @@ You can't judge a change you can't see the edges of. Build the map first: what's
 
 ## Report
 
-Summarize the map as orientation for whoever reads next: directory shape in brief, the relevant call graph for the task at hand, the toolchain commands that matter. Keep it scoped to what the task needs; this is reconnaissance, not a book report.
+Summarize the map as orientation for whoever reads next: directory shape in brief, the relevant call graph for the task at hand, the toolchain commands that matter, and any recent commits that explain the current state. Keep it scoped to what the task needs; this is reconnaissance, not a book report.
 
 ## Next in the chain
 

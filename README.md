@@ -20,6 +20,16 @@ Support for other agents' rules and skills directories comes as-needed; Devin is
 
 The installer copies `devin/AGENTS.md` into the agent's global config (`~/.config/devin/` or `%APPDATA%\devin\`), copies `devin/AGENTS.local.md` when present, and mirrors every skill into the agent's skills directory. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. A target directory can be passed as the first argument for testing or non-default setups.
 
+## Keeping agent attention
+
+Long sessions and large edits make it easy for an agent to skim its own work. When that happens, paste this into the agent's chat as an interrupt:
+
+```text
+Review that edit carefully; trace logic; find faulty logic; look for edge cases; enumerate many possibilities; especially if math-heavy; fix any findings (including nits), then continue as you normally would
+```
+
+This is a manual check, not a skill, and that is deliberate. A skill only runs when the agent decides to invoke it; a pasted interrupt puts the review in front of the model at the moment it matters. Use it after a large edit, after a long stretch without a review, or when the change is math-heavy or edge-case-heavy.
+
 ## Conventions
 
 - One `SKILL.md` per skill directory, with quoted `name` and `description` frontmatter (colons break unquoted values). The installers auto-detect skills; no registry update needed for them.
