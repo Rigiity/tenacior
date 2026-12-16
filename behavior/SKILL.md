@@ -17,7 +17,7 @@ For each behavior change found:
 - ✅ **Intentional change**: describe what changed and why it's expected (it was the point of the task).
 - ❌ **Regression**: describe what changed, who could notice, and the impact. These need fixing or an explicit decision to accept.
 
-Every report leads with these markers as visual anchors: one glance shows the verdict before any detail gets read. Use them whenever the environment can render them; if it cannot (plain-ASCII output, log sinks that strip non-ASCII), fall back to explicit text labels such as [intentional] and [regression] so the anchor survives in some form.
+Every report leads with these markers as visual anchors: one glance shows the verdict before any detail gets read. The ✅ and ❌ markers are mandatory whenever the environment supports them; if it cannot render them (plain-ASCII output, log sinks that strip non-ASCII), fall back to explicit text labels such as [intentional] and [regression] so the anchor survives in some form.
 
 When the report carries no ❌ marks, close it with a plain "No regressions" line so a developer who skips the details still gets the verdict at a glance. The details always stay in the report; the closing line summarizes, never replaces.
 
