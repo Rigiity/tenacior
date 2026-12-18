@@ -276,6 +276,13 @@ exit /b 0
 
 :install_claude_shim
 set "CLAUDE_MD=%TARGET_ROOT%\CLAUDE.md"
+if exist "%CLAUDE_MD%\" (
+  set "SAY=error: could not write %CLAUDE_MD%"
+  call :say_err
+  set "SAY=       A directory exists at that path; move it or choose another target."
+  call :say_err
+  exit /b 1
+)
 if not exist "%CLAUDE_MD%" goto :claude_shim_new
 findstr /c:"<!-- tenacior:start -->" "%CLAUDE_MD%" >nul
 if not errorlevel 1 (
@@ -303,6 +310,14 @@ if not errorlevel 1 (
 >>"%CLAUDE_MD%" echo @AGENTS.md
 >>"%CLAUDE_MD%" echo @AGENTS.local.md
 >>"%CLAUDE_MD%" echo ^<!-- tenacior:end --^>
+findstr /c:"<!-- tenacior:end -->" "%CLAUDE_MD%" >nul
+if errorlevel 1 (
+  set "SAY=error: could not write %CLAUDE_MD%"
+  call :say_err
+  set "SAY=       The target may be read-only, or the disk may be full."
+  call :say_err
+  exit /b 1
+)
 echo   CLAUDE.md  import block added ^(@AGENTS.md, @AGENTS.local.md^)
 exit /b 0
 
@@ -311,6 +326,14 @@ exit /b 0
 >>"%CLAUDE_MD%" echo @AGENTS.md
 >>"%CLAUDE_MD%" echo @AGENTS.local.md
 >>"%CLAUDE_MD%" echo ^<!-- tenacior:end --^>
+findstr /c:"<!-- tenacior:end -->" "%CLAUDE_MD%" >nul
+if errorlevel 1 (
+  set "SAY=error: could not write %CLAUDE_MD%"
+  call :say_err
+  set "SAY=       Check permissions on %TARGET_ROOT%."
+  call :say_err
+  exit /b 1
+)
 echo   CLAUDE.md  import block added ^(@AGENTS.md, @AGENTS.local.md^)
 exit /b 0
 
