@@ -1,8 +1,8 @@
 @echo off
 setlocal DisableDelayedExpansion EnableExtensions
 
-rem Rigiity agent-skills installer: copies the org's agent config into Devin's
-rem global config directory, replacing what is already there.
+rem Tenacior protocols installer: copies the agent config into Devin's global
+rem config directory, replacing what is already there.
 rem Usage: install.bat [target-root]    (default: %APPDATA%\devin)
 rem Delayed expansion stays off so values containing ! survive assignment;
 rem output that embeds paths goes through :say, which enables it locally so
@@ -49,7 +49,7 @@ if not exist "%AGENTS_SRC%" (
   exit /b 1
 )
 
-echo Rigiity agent-skills installer
+echo Tenacior protocols installer
 set "SAY=  repo:   %SCRIPT_DIR%"
 call :say
 set "SAY=  target: %TARGET_ROOT%"
@@ -71,8 +71,19 @@ echo   AGENTS.md  written (%AGENTS_BYTES% bytes)
 call :install_local || exit /b 1
 
 set "TARGET_SKILLS=%TARGET_ROOT%\skills"
-set "MANIFEST=%TARGET_SKILLS%\.rigiity-managed"
+set "MANIFEST=%TARGET_SKILLS%\.tenacior-managed"
+set "OLD_MANIFEST=%TARGET_SKILLS%\.rigiity-managed"
 call :ensure_dir "%TARGET_SKILLS%" || exit /b 1
+if exist "%OLD_MANIFEST%" if not exist "%MANIFEST%" (
+  move /Y "%OLD_MANIFEST%" "%MANIFEST%" >nul
+  if errorlevel 1 (
+    set "SAY=error: could not migrate the old skill manifest from %OLD_MANIFEST% to %MANIFEST%"
+    call :say_err
+    set "SAY=       Check permissions in %TARGET_SKILLS%."
+    call :say_err
+    exit /b 1
+  )
+)
 
 set /a PRUNED=0
 if exist "%MANIFEST%" (
@@ -108,6 +119,16 @@ if not exist "%MANIFEST%" (
   call :say_err
   exit /b 1
 )
+if exist "%OLD_MANIFEST%" (
+  del /F /Q "%OLD_MANIFEST%" >nul
+  if errorlevel 1 (
+    set "SAY=error: could not remove the old skill manifest at %OLD_MANIFEST%"
+    call :say_err
+    set "SAY=       Check permissions in %TARGET_SKILLS%."
+    call :say_err
+    exit /b 1
+  )
+)
 
 if %TOTAL%==0 (
   echo   skills     none found in the repo ^(no top-level directory contains a SKILL.md^)
@@ -142,7 +163,7 @@ exit /b 1
 
 :install_local
 if not exist "%SCRIPT_DIR%devin\AGENTS.local.md" (
-  echo   AGENTS.local.md  not present in repo; any existing personal rules at the target are left untouched
+  echo   AGENTS.local.md  not present in repo; any existing local profile at the target is left untouched
   exit /b 0
 )
 copy /Y "%SCRIPT_DIR%devin\AGENTS.local.md" "%TARGET_ROOT%\AGENTS.local.md" >nul
@@ -154,7 +175,7 @@ if errorlevel 1 (
   exit /b 1
 )
 for %%F in ("%SCRIPT_DIR%devin\AGENTS.local.md") do set "LOCAL_BYTES=%%~zF"
-echo   AGENTS.local.md  written (%LOCAL_BYTES% bytes) (personal rules)
+echo   AGENTS.local.md  written (%LOCAL_BYTES% bytes) (local profile and personal rules)
 exit /b 0
 
 :robocopy_failed

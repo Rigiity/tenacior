@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Rigiity agent-skills installer: copies the org's agent config into a coding
-# agent's global config directory, replacing what is already there.
+# Tenacior protocols installer: copies the agent config into a coding agent's
+# global config directory, replacing what is already there.
 # Usage: install.sh [target-root]    (default: ~/.config/devin)
 
 if [ -z "${BASH_VERSION:-}" ]; then
@@ -61,7 +61,7 @@ if [ ! -f "$AGENTS_SRC" ]; then
        the repo must contain devin/AGENTS.md; re-clone the repo or restore the file"
 fi
 
-echo "Rigiity agent-skills installer"
+echo "Tenacior protocols installer"
 echo "  repo:   $REPO_ROOT"
 echo "  target: $TARGET_ROOT"
 echo
@@ -76,12 +76,17 @@ if [ -f "$LOCAL_SRC" ]; then
   cp "$LOCAL_SRC" "$TARGET_ROOT/AGENTS.local.md" || die "could not write $TARGET_ROOT/AGENTS.local.md (check permissions, or a read-only flag on the target file)"
   echo "  AGENTS.local.md  written ($(wc -c < "$TARGET_ROOT/AGENTS.local.md") bytes)"
 else
-  echo "  AGENTS.local.md  not present in repo; any existing personal rules at the target are left untouched"
+  echo "  AGENTS.local.md  not present in repo; any existing local profile at the target are left untouched"
 fi
 
 TARGET_SKILLS="$TARGET_ROOT/skills"
-MANIFEST="$TARGET_SKILLS/.rigiity-managed"
+MANIFEST="$TARGET_SKILLS/.tenacior-managed"
+OLD_MANIFEST="$TARGET_SKILLS/.rigiity-managed"
 mkdir -p "$TARGET_SKILLS" || die "could not create skills directory: $TARGET_SKILLS (check permissions)"
+
+if [ -f "$OLD_MANIFEST" ] && [ ! -f "$MANIFEST" ]; then
+  mv "$OLD_MANIFEST" "$MANIFEST" || die "could not migrate the old skill manifest from $OLD_MANIFEST to $MANIFEST (check permissions in $TARGET_SKILLS)"
+fi
 
 skills=()
 for dir in "$REPO_ROOT"/*/; do
@@ -119,6 +124,10 @@ done
 for name in "${skills[@]}"; do
   echo "$name" >> "$MANIFEST"
 done
+
+if [ -f "$OLD_MANIFEST" ]; then
+  rm -f "$OLD_MANIFEST" || die "could not remove the old skill manifest at $OLD_MANIFEST (check permissions in $TARGET_SKILLS)"
+fi
 
 if [ "${#skills[@]}" -eq 0 ]; then
   echo "  skills     none found in the repo (no top-level directory contains a SKILL.md)"
