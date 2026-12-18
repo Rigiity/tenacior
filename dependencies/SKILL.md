@@ -22,7 +22,7 @@ If a dependency is warranted, audit before adding:
 - **Maintenance**: recent commits, maintainer responsiveness to issues, bus factor. A dead dependency is a future forced migration.
 - **Transitive weight**: what does it pull in? The dependency count you see is never the dependency count you get. Check the tree.
 - **Track record**: history of vulnerabilities, how they were handled, whether the package does anything odd (network calls, install scripts, telemetry).
-- **License**: compatible with the project's licensing policy.
+- **License**: compatible with the project's licensing policy; use `licensing` for the license check.
 - **Source hygiene**: prefers packages with readable source you could audit yourself. A minified blob or a package that hides its behavior fails the trusted-core bar.
 
 ## Adding it correctly
@@ -39,3 +39,4 @@ If you discover an existing dependency is abandoned, compromised, or pulling wei
 ## Next in the chain
 
 - Dependency landed? Code using it follows `clean-code`; `security` applies when it touches untrusted input, secrets, or the supply chain.
+- License unclear or incompatible? Invoke `licensing` for the compatibility check.

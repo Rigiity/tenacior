@@ -19,7 +19,7 @@ Ask the user; do not invent project facts or make unilateral choices:
 - Criticality: full-rigor or lightweight. Scale the rest of the setup to it.
 - Owner and maintenance story: who maintains it after release and the expected ongoing load.
 - Stack, package manager, and supported platforms. State which platform is primary and which are best-effort.
-- License and why; check the licenses of the planned dependency surface for compatibility (see `dependencies`).
+- License and why; check the licenses of the planned dependency surface for compatibility (see `licensing`).
 - Project name: check it is usable on the platforms, registries, and domains the project will use.
 - Hosting and CI provider, whether it releases artifacts or deploys a service, and who signs releases.
 
@@ -44,7 +44,7 @@ Non-software projects (documentation, assets, data) skip the software-specific b
 
 ## Step 4: Dependencies and security
 
-- Start with the smallest dependency surface that does the job. Evaluate each dependency with `dependencies` before adding it; pin exact versions, commit the lockfile, and keep the audit trail.
+- Start with the smallest dependency surface that does the job. Evaluate each dependency with `dependencies` before adding it and check its license with `licensing`; pin exact versions, commit the lockfile, and keep the audit trail.
 - Follow `security`: no secrets in the repository, clear secret handling, least-privilege credentials, no custom cryptography, and a security contact or reporting policy for the project.
 - Require signed commits and match the repo's commit conventions; see `commits`.
 - Configure branch protection or the host's equivalent for the project's criticality: reviews and status checks on the main branch.
@@ -62,11 +62,11 @@ Non-software projects (documentation, assets, data) skip the software-specific b
 - Run `review`, `correctness`, and `behavior` on the setup changes, and commit with `commits`.
 - Report the decisions, what was created or updated, what was verified, and anything deferred with the reason. Get the user's approval for deferrals.
 
-Related: `structure` for the map, `steps` for the plan, `dependencies` for dependency and license checks, `security` for hardening, `writing-tests` for the test baseline, `artifact-signing` for releases, `audit` for the post-setup check, and `refactor` for restructuring an existing layout.
+Related: `structure` for the map, `steps` for the plan, `dependencies` for dependency decisions, `licensing` for license checks, `security` for hardening, `writing-tests` for the test baseline, `artifact-signing` for releases, `audit` for the post-setup check, and `refactor` for restructuring an existing layout.
 
 ## Next in the chain
 
 - New baseline in place? Run `audit` to verify compliance, then `commits`.
 - Existing project with gaps? Agree the gap list with `steps`, fill them incrementally, and re-run `audit`.
 - Layout needs changing? Invoke `refactor` before moving files or directories.
-- Need a dependency, security review, or release setup? Invoke `dependencies`, `security`, or `artifact-signing` as applicable.
+- Need a dependency, license check, security review, or release setup? Invoke `dependencies`, `licensing`, `security`, or `artifact-signing` as applicable.

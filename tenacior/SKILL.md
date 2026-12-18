@@ -30,6 +30,7 @@ Invoke the matching skill when its situation comes up:
 | Making commits or structuring history | `commits` |
 | Signing or verifying release artifacts | `artifact-signing` |
 | Evaluating whether to add a dependency | `dependencies` |
+| Choosing a project license or checking dependency licenses | `licensing` |
 | Writing or improving error messages | `error-ux` |
 | Security hygiene: secrets, signing, hardening | `security` |
 | Hunting vulnerabilities by thinking like an attacker | `vulnerability-audit` |

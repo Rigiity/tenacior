@@ -60,6 +60,7 @@ Mandatory situational invocations, per the `tenacior` skill's index. Every entry
 - `incident-response` when something production-like is broken or degraded for real users.
 - `security` after writing security-critical code, and `vulnerability-audit` when asked for a security scan.
 - `dependencies` when considering or adding a new dependency, so the audit happens before it lands.
+- `licensing` when choosing a project license or checking dependency licenses.
 - `audit` whenever a repository compliance check is needed.
 - `artifact-signing` when working in the context of signing artifacts.
 - `commits` guidance wherever you are about to commit changes.

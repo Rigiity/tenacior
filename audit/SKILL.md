@@ -21,7 +21,7 @@ For each area, collect evidence first, then judge. Walk in this order:
 
 - **Commits and history**: `git log --show-signature` over recent history for signing. Spot-check messages against the imperative single-sentence standard. Merge style proportional to change size.
 - **Verification gate**: the project's single command that verifies everything (build, lint, tests in one shot), so anyone can check the project the same way. Look in README, CI config, Makefile/justfile/package scripts. Is it wired into CI where CI exists?
-- **Dependencies**: versions pinned to exact releases, not floating ranges. Lockfiles committed. License scan done and compatible. The dependency audit trail (the record of what was added, when, and why it was chosen) is kept current.
+- **Dependencies**: versions pinned to exact releases, not floating ranges. Lockfiles committed. License scan done and compatible (see `licensing`). The dependency audit trail (the record of what was added, when, and why it was chosen) is kept current.
 - **Provenance**: proof of where everything came from. LICENSE file present and correct, license headers where applicable, NOTICE file current, generated artifacts marked/generated rather than hand-edited.
 - **Secrets and signing**: no committed credentials, no standing credentials in config or CI that shouldn't exist. Search the tree and history for key-shaped and token-shaped strings.
 - **Error states**: sample the user-facing failure paths. Do failures say what happened and what to do about it, in plain language?
@@ -50,3 +50,4 @@ Never silently fix findings during the audit. Report them; remediation is a sepa
 
 - Report delivered? Remediation is a separate approved step: agreed tasks then run the normal workflow (`structure`, then `steps`).
 - Remediation is baseline setup? Invoke `project-setup` for the setup checklist.
+- License scan or license remediation? Invoke `licensing`.
