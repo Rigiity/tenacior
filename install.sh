@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Tenacior protocols installer: copies the agent config into a coding agent's
-# global config directory, replacing what is already there.
-# Usage: install.sh [target-root]    (default: ~/.config/devin)
+# Tenacior protocols installer: copies the shared protocol into the selected
+# coding agent's global config directory.
+# Usage: install.sh <agent> [target-root]
+#   agents: devin, claude (alias: claude-code)
 
 if [ -z "${BASH_VERSION:-}" ]; then
   exec bash "$0" "$@"
@@ -9,7 +10,7 @@ fi
 
 if [ "${BASH_SOURCE[0]}" != "$0" ]; then
   >&2 echo "error: install.sh must be executed, not sourced; sourcing would change your shell's options and could exit it"
-  >&2 echo "       run it as: ./install.sh [target-root]"
+  >&2 echo "       run it as: ./install.sh <devin|claude> [target-root]"
   return 1
 fi
 
@@ -28,40 +29,114 @@ join() {
   echo "$out"
 }
 
-if [ "$#" -gt 1 ]; then
-  >&2 echo "error: got $# arguments, but this installer takes at most one: an optional target root directory"
-  >&2 echo "       usage: install.sh [target-root]   (default: ~/.config/devin)"
+usage() {
+  cat <<'EOF'
+Usage: install.sh <agent> [target-root]
+
+Install the Tenacior protocols into a coding agent's global config.
+
+Agents:
+  devin    Devin CLI (~/.config/devin; Windows: %APPDATA%\devin)
+  claude   Claude Code (~/.claude, or $CLAUDE_CONFIG_DIR; alias: claude-code)
+
+Arguments:
+  agent        Which agent to install for.
+  target-root  Optional override for the agent's global config directory.
+
+Examples:
+  ./install.sh devin
+  ./install.sh claude
+  ./install.sh claude /tmp/claude-config
+EOF
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+  esac
+done
+
+if [ "$#" -eq 0 ]; then
+  >&2 echo "error: no agent specified; choose one of: devin, claude"
+  >&2 usage
   exit 1
 fi
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || die "could not resolve the installer's own directory; run it from the cloned agent-skills repo"
+AGENT="$1"
+case "$AGENT" in
+  devin)
+    AGENT_LABEL="Devin"
+    NEEDS_CLAUDE_SHIM=0
+    ;;
+  claude|claude-code)
+    AGENT_LABEL="Claude Code"
+    NEEDS_CLAUDE_SHIM=1
+    ;;
+  *)
+    >&2 echo "error: unknown agent '$AGENT'; choose one of: devin, claude"
+    >&2 usage
+    exit 1
+    ;;
+esac
 
-if [ "$#" -eq 1 ]; then
-  TARGET_ROOT="$1"
+if [ "$#" -gt 2 ]; then
+  >&2 echo "error: got $# arguments, but this installer takes at most two: an agent and an optional target root"
+  >&2 usage
+  exit 1
+fi
+
+default_target() {
+  case "$1" in
+    devin)
+      [ -n "${HOME:-}" ] || return 1
+      printf '%s\n' "$HOME/.config/devin"
+      ;;
+    claude|claude-code)
+      if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+        printf '%s\n' "$CLAUDE_CONFIG_DIR"
+      elif [ -n "${HOME:-}" ]; then
+        printf '%s\n' "$HOME/.claude"
+      else
+        return 1
+      fi
+      ;;
+  esac
+}
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || die "could not resolve the installer's own directory; run it from the cloned repo"
+
+if [ "$#" -eq 2 ]; then
+  TARGET_ROOT="$2"
 else
-  if [ -z "${HOME:-}" ]; then
-    die "HOME is not set, so the default target ~/.config/devin cannot be resolved; pass the target root as the first argument"
-  fi
-  TARGET_ROOT="$HOME/.config/devin"
+  TARGET_ROOT="$(default_target "$AGENT")" || die "cannot resolve the default target for $AGENT_LABEL; set HOME (and CLAUDE_CONFIG_DIR for Claude Code) or pass the target root as the second argument"
 fi
 
 if [ -z "$TARGET_ROOT" ]; then
-  die "target root is empty; pass a directory as the first argument, or leave it off to use ~/.config/devin"
+  die "target root is empty; pass a directory as the second argument, or leave it off to use the default for $AGENT_LABEL"
 fi
+case "$TARGET_ROOT" in
+  -*) die "target root '$TARGET_ROOT' starts with '-', which looks like an option; pass a real directory path" ;;
+esac
 while [ "${TARGET_ROOT%/}" != "$TARGET_ROOT" ]; do
   TARGET_ROOT="${TARGET_ROOT%/}"
 done
 if [ -z "$TARGET_ROOT" ]; then
-  die "refusing to use the filesystem root as the target root; pass a real directory like ~/.config/devin"
+  die "refusing to use the filesystem root as the target root; pass a real directory like ~/.config/devin or ~/.claude"
 fi
 
-AGENTS_SRC="$REPO_ROOT/devin/AGENTS.md"
+PROTOCOL_DIR="$REPO_ROOT/protocol"
+AGENTS_SRC="$PROTOCOL_DIR/AGENTS.md"
+LOCAL_SRC="$PROTOCOL_DIR/AGENTS.local.md"
 if [ ! -f "$AGENTS_SRC" ]; then
   die "source file not found: $AGENTS_SRC
-       the repo must contain devin/AGENTS.md; re-clone the repo or restore the file"
+       the repo must contain protocol/AGENTS.md; re-clone the repo or restore the file"
 fi
 
 echo "Tenacior protocols installer"
+echo "  agent:  $AGENT_LABEL"
 echo "  repo:   $REPO_ROOT"
 echo "  target: $TARGET_ROOT"
 echo
@@ -71,12 +146,45 @@ mkdir -p "$TARGET_ROOT" || die "could not create target directory: $TARGET_ROOT 
 cp "$AGENTS_SRC" "$TARGET_ROOT/AGENTS.md" || die "could not write $TARGET_ROOT/AGENTS.md (check permissions, or a read-only flag on the target file)"
 echo "  AGENTS.md  written ($(wc -c < "$TARGET_ROOT/AGENTS.md") bytes)"
 
-LOCAL_SRC="$REPO_ROOT/devin/AGENTS.local.md"
 if [ -f "$LOCAL_SRC" ]; then
   cp "$LOCAL_SRC" "$TARGET_ROOT/AGENTS.local.md" || die "could not write $TARGET_ROOT/AGENTS.local.md (check permissions, or a read-only flag on the target file)"
   echo "  AGENTS.local.md  written ($(wc -c < "$TARGET_ROOT/AGENTS.local.md") bytes)"
 else
-  echo "  AGENTS.local.md  not present in repo; any existing local profile at the target are left untouched"
+  echo "  AGENTS.local.md  not present in repo; any existing local profile at the target is left untouched"
+fi
+
+install_claude_shim() {
+  local claude_md="$TARGET_ROOT/CLAUDE.md"
+  local start_marker="<!-- tenacior:start -->"
+  local end_marker="<!-- tenacior:end -->"
+  if [ -f "$claude_md" ]; then
+    if grep -qF -- "$start_marker" "$claude_md"; then
+      if ! grep -qF -- "$end_marker" "$claude_md"; then
+        die "$claude_md has a Tenacior start marker but no end marker; fix or remove the block and re-run the installer"
+      fi
+      echo "  CLAUDE.md  import block already present"
+      return 0
+    fi
+    if grep -qF -- "$end_marker" "$claude_md"; then
+      die "$claude_md has a Tenacior end marker but no start marker; fix or remove the block and re-run the installer"
+    fi
+    if [ -s "$claude_md" ]; then
+      printf '\n' >> "$claude_md" || die "could not write $claude_md (check permissions, or a read-only flag on the target file)"
+    fi
+  else
+    : > "$claude_md" || die "could not write $claude_md (check permissions, or whether a directory exists at that path)"
+  fi
+  {
+    echo "$start_marker"
+    echo "@AGENTS.md"
+    echo "@AGENTS.local.md"
+    echo "$end_marker"
+  } >> "$claude_md" || die "could not write $claude_md (check permissions, or a read-only flag on the target file)"
+  echo "  CLAUDE.md  import block added (@AGENTS.md, @AGENTS.local.md)"
+}
+
+if [ "$NEEDS_CLAUDE_SHIM" -eq 1 ]; then
+  install_claude_shim
 fi
 
 TARGET_SKILLS="$TARGET_ROOT/skills"

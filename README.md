@@ -9,29 +9,52 @@ Using the Tenacior protocols implies no affiliation, partnership, endorsement, o
 ## Layout
 
 - `<skill>/SKILL.md` — one skill per directory, auto-detected by the installers.
-- `devin/AGENTS.md` — the org-neutral Tenacior protocol config for Devin.
-- `devin/AGENTS.local.md` — your local profile and personal rules; gitignored, copied to the agent config automatically when present.
-- `devin/AGENTS.local.example.md` — template for the local profile.
-- `install.sh` / `install.bat` — cross-platform installers (bash for Linux/macOS, batch for Windows).
+- `protocol/AGENTS.md` — the org-neutral Tenacior protocol config shared by every agent.
+- `protocol/AGENTS.local.md` — your local profile and personal rules; gitignored, copied to the selected agent's config automatically when present.
+- `protocol/AGENTS.local.example.md` — template for the local profile.
+- `install.sh` / `install.bat` — cross-platform installers (bash for Linux/macOS, batch for Windows), with per-agent options.
 
-Support for other agents' rules and skills directories comes as-needed; Devin is the first.
+Supported agents: Devin and Claude Code. Adding another agent is an installer adapter, not a separate copy of the protocols.
+
+## Agents
+
+The installers take an agent name and an optional target root:
+
+```text
+./install.sh devin
+./install.sh claude
+```
+
+- **Devin:** reads `AGENTS.md` and `AGENTS.local.md` directly from `~/.config/devin/` (`%APPDATA%\devin\` on Windows) and global skills from `~/.config/devin/skills/`.
+- **Claude Code:** reads user instructions from `~/.claude/CLAUDE.md` (or `$CLAUDE_CONFIG_DIR/CLAUDE.md`). The installer keeps the shared `AGENTS.md` and `AGENTS.local.md` in that directory and manages this block in `CLAUDE.md`:
+
+```text
+<!-- tenacior:start -->
+@AGENTS.md
+@AGENTS.local.md
+<!-- tenacior:end -->
+```
+
+Imports work anywhere in `CLAUDE.md`, so the block is appended when the file already exists and existing content is kept. Global skills go in `~/.claude/skills/`.
+
+`claude` and `claude-code` are both accepted as the agent name. A target root can be passed as the second argument for testing or non-default setups.
 
 ## Local profile
 
-The public core in `devin/AGENTS.md` stays org-neutral. Put the facts that are specific to your organization or project in `devin/AGENTS.local.md`:
+The public core in `protocol/AGENTS.md` stays org-neutral. Put the facts that are specific to your organization or project in `protocol/AGENTS.local.md`:
 
-1. Copy `devin/AGENTS.local.example.md` to `devin/AGENTS.local.md`.
+1. Copy `protocol/AGENTS.local.example.md` to `protocol/AGENTS.local.md`.
 2. Fill in the organization profile (name, mission, website, source material, designated release signers, key custody, commit signing method, supported systems, units preference, license policy) and any personal rules.
-3. Run the installer.
+3. Run the installer for your agent (`./install.sh devin` or `./install.sh claude`).
 
-The installer copies `devin/AGENTS.local.md` when it exists. When it does not, an existing local profile at the target is left untouched.
+The installer copies `protocol/AGENTS.local.md` when it exists. When it does not, an existing local profile at the target is left untouched. For Claude Code, the `CLAUDE.md` block imports `AGENTS.local.md`; if the file is absent, the missing import is ignored.
 
 ## Staying up to date
 
 1. `git pull` this repo.
-2. Run `./install.sh` (or `install.bat` on Windows).
+2. Run the installer for your agent: `./install.sh devin` or `./install.sh claude` (or `install.bat devin` / `install.bat claude` on Windows).
 
-The installer copies `devin/AGENTS.md` into the agent's global config (`~/.config/devin/` or `%APPDATA%\devin\`), copies `devin/AGENTS.local.md` when present, and mirrors every skill into the agent's skills directory. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. A target directory can be passed as the first argument for testing or non-default setups.
+The installer copies `protocol/AGENTS.md` into the agent's global config (`~/.config/devin/` for Devin, `~/.claude/` or `$CLAUDE_CONFIG_DIR` for Claude Code), copies `protocol/AGENTS.local.md` when present, and mirrors every skill into the agent's skills directory. For Claude Code it also manages the `CLAUDE.md` import block. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. A target directory can be passed as the second argument for testing or non-default setups.
 
 ## Keeping agent attention
 
@@ -49,7 +72,7 @@ This is a manual check, not a skill, and that is deliberate. A skill only runs w
 
 - One `SKILL.md` per skill directory, with quoted `name` and `description` frontmatter (colons break unquoted values). The installers auto-detect skills; no registry update needed for them.
 - `tenacior/SKILL.md` is the pack's root index: every skill gets a row in its table.
-- Skills end with a `## Next in the chain` section naming the skills to invoke next given what just happened; the situational list in `devin/AGENTS.md` stays the canonical index.
+- Skills end with a `## Next in the chain` section naming the skills to invoke next given what just happened; the situational list in `protocol/AGENTS.md` stays the canonical index.
 - Commits: signed, conventional prefixes (`feat:`, `fix:`, `chore:`), one imperative subject line, no body.
 - Line endings are pinned in `.gitattributes`: `*.sh` stays LF, `*.bat` gets CRLF.
 
@@ -57,9 +80,9 @@ This is a manual check, not a skill, and that is deliberate. A skill only runs w
 
 1. Create `<skill>/SKILL.md` with quoted frontmatter.
 2. Add a row to the index table in `tenacior/SKILL.md`.
-3. If the skill has a situational trigger, add a matching bullet to the "Situational invocations" list in `devin/AGENTS.md`.
+3. If the skill has a situational trigger, add a matching bullet to the "Situational invocations" list in `protocol/AGENTS.md`.
 4. Link the source material on docs.rigiity.com when a corresponding page exists (some skills are independent and have none), and cross-reference related skills.
-5. Run the installer to sync.
+5. Run the installer for the agent(s) you use to sync.
 
 ## Source material
 

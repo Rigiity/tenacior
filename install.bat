@@ -1,55 +1,101 @@
 @echo off
 setlocal DisableDelayedExpansion EnableExtensions
 
-rem Tenacior protocols installer: copies the agent config into Devin's global
-rem config directory, replacing what is already there.
-rem Usage: install.bat [target-root]    (default: %APPDATA%\devin)
+rem Tenacior protocols installer: copies the shared protocol into the selected
+rem coding agent's global config directory.
+rem Usage: install.bat <agent> [target-root]
+rem   agents: devin, claude (alias: claude-code)
 rem Delayed expansion stays off so values containing ! survive assignment;
 rem output that embeds paths goes through :say, which enables it locally so
 rem & and friends in paths cannot break the parser.
 
 set "SCRIPT_DIR=%~dp0"
-set "RAW_QUOTED=%1"
-set "TARGET_ROOT=%~1"
+set "RAW_AGENT=%1"
+set "AGENT=%~1"
+set "RAW_TARGET=%2"
+set "TARGET_ROOT=%~2"
 
-if not defined TARGET_ROOT (
-  if defined RAW_QUOTED (
-    set "SAY=error: target root is empty; pass a directory as the first argument, or leave it off to use %APPDATA%\devin"
-    call :say_err
-    exit /b 1
+if not defined AGENT (
+  if defined RAW_AGENT (
+    set "SAY=error: agent is empty; choose one of: devin, claude"
+  ) else (
+    set "SAY=error: no agent specified; choose one of: devin, claude"
   )
-  if not defined APPDATA (
-    set "SAY=error: APPDATA is not set and no target root was given."
-    call :say_err
-    set "SAY=       Pass the target root as the first argument, e.g.: install.bat C:\Users\you\AppData\Roaming\devin"
-    call :say_err
-    exit /b 1
-  )
-  set "TARGET_ROOT=%APPDATA%\devin"
+  call :say_err
+  call :usage
+  exit /b 1
+)
+if "%AGENT%"=="-h" (
+  call :usage
+  exit /b 0
+)
+if "%AGENT%"=="--help" (
+  call :usage
+  exit /b 0
+)
+if not "%~3"=="" (
+  set "SAY=error: too many arguments; this installer takes at most two: an agent and an optional target root"
+  call :say_err
+  call :usage
+  exit /b 1
 )
 
+if /i "%AGENT%"=="devin" goto :agent_devin
+if /i "%AGENT%"=="claude" goto :agent_claude
+if /i "%AGENT%"=="claude-code" goto :agent_claude
+set "SAY=error: unknown agent '%AGENT%'; choose one of: devin, claude"
+call :say_err
+call :usage
+exit /b 1
+
+:agent_devin
+set "AGENT_LABEL=Devin"
+set "NEEDS_CLAUDE_SHIM=0"
+goto :agent_ready
+
+:agent_claude
+set "AGENT_LABEL=Claude Code"
+set "NEEDS_CLAUDE_SHIM=1"
+
+:agent_ready
+if defined TARGET_ROOT goto :target_ready
+if defined RAW_TARGET (
+  set "SAY=error: target root is empty; pass a directory as the second argument, or leave it off to use the default for %AGENT_LABEL%"
+  call :say_err
+  exit /b 1
+)
+call :resolve_default_target || exit /b 1
+
+:target_ready
 if "%TARGET_ROOT:~-1%"=="\" set "TARGET_ROOT=%TARGET_ROOT:~0,-1%"
 if not defined TARGET_ROOT (
-  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like %APPDATA%\devin"
+  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude"
   call :say_err
   exit /b 1
 )
 if "%TARGET_ROOT%"=="\" (
-  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like %APPDATA%\devin"
+  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude"
+  call :say_err
+  exit /b 1
+)
+if "%TARGET_ROOT:~-1%"==":" (
+  set "SAY=error: refusing to use a drive root as the target root; pass a real directory like C:\Users\you\.claude"
   call :say_err
   exit /b 1
 )
 
-set "AGENTS_SRC=%SCRIPT_DIR%devin\AGENTS.md"
+set "AGENTS_SRC=%SCRIPT_DIR%protocol\AGENTS.md"
 if not exist "%AGENTS_SRC%" (
   set "SAY=error: source file not found: %AGENTS_SRC%"
   call :say_err
-  set "SAY=       The repo must contain devin\AGENTS.md; re-clone the repo or restore the file."
+  set "SAY=       The repo must contain protocol\AGENTS.md; re-clone the repo or restore the file."
   call :say_err
   exit /b 1
 )
 
 echo Tenacior protocols installer
+set "SAY=  agent:  %AGENT_LABEL%"
+call :say
 set "SAY=  repo:   %SCRIPT_DIR%"
 call :say
 set "SAY=  target: %TARGET_ROOT%"
@@ -69,6 +115,9 @@ for %%F in ("%TARGET_ROOT%\AGENTS.md") do set "AGENTS_BYTES=%%~zF"
 echo   AGENTS.md  written (%AGENTS_BYTES% bytes)
 
 call :install_local || exit /b 1
+if "%NEEDS_CLAUDE_SHIM%"=="1" (
+  call :install_claude_shim || exit /b 1
+)
 
 set "TARGET_SKILLS=%TARGET_ROOT%\skills"
 set "MANIFEST=%TARGET_SKILLS%\.tenacior-managed"
@@ -94,7 +143,7 @@ set /a TOTAL=0
 set /a INSTALLED=0
 set /a UPDATED=0
 for /d %%D in ("%SCRIPT_DIR%*") do (
-  if /i not "%%~nxD"==".git" if /i not "%%~nxD"=="devin" if exist "%%D\SKILL.md" (
+  if /i not "%%~nxD"==".git" if /i not "%%~nxD"=="protocol" if exist "%%D\SKILL.md" (
     set /a TOTAL+=1
     if exist "%TARGET_SKILLS%\%%~nxD\" (
       set /a UPDATED+=1
@@ -111,7 +160,7 @@ for /d %%D in ("%SCRIPT_DIR%*") do (
   )
 )
 
-(for /d %%D in ("%SCRIPT_DIR%*") do if /i not "%%~nxD"==".git" if /i not "%%~nxD"=="devin" if exist "%%D\SKILL.md" echo %%~nxD) > "%MANIFEST%"
+(for /d %%D in ("%SCRIPT_DIR%*") do if /i not "%%~nxD"==".git" if /i not "%%~nxD"=="protocol" if exist "%%D\SKILL.md" echo %%~nxD) > "%MANIFEST%"
 if not exist "%MANIFEST%" (
   set "SAY=error: could not write manifest file: %MANIFEST%"
   call :say_err
@@ -151,6 +200,53 @@ setlocal EnableDelayedExpansion
 endlocal
 exit /b 0
 
+:usage
+echo Usage: install.bat ^<agent^> [target-root]
+echo.
+echo Install the Tenacior protocols into a coding agent's global config.
+echo.
+echo Agents:
+echo   devin    Devin CLI; default %%APPDATA%%\devin
+echo   claude   Claude Code; default %%USERPROFILE%%\.claude, or %%CLAUDE_CONFIG_DIR%% when set; alias claude-code
+echo.
+echo Arguments:
+echo   agent        Which agent to install for.
+echo   target-root  Optional override for the agent's global config directory.
+echo.
+echo Examples:
+echo   install.bat devin
+echo   install.bat claude
+echo   install.bat claude C:\Users\you\.claude
+exit /b 0
+
+:resolve_default_target
+if "%NEEDS_CLAUDE_SHIM%"=="1" goto :resolve_claude_target
+if not defined APPDATA (
+  set "SAY=error: APPDATA is not set, so the default Devin config directory cannot be resolved."
+  call :say_err
+  set "SAY=       Pass the target root as the second argument, e.g.: install.bat devin C:\Users\you\AppData\Roaming\devin"
+  call :say_err
+  exit /b 1
+)
+set "TARGET_ROOT=%APPDATA%\devin"
+exit /b 0
+
+:resolve_claude_target
+if defined CLAUDE_CONFIG_DIR goto :resolve_claude_config_dir
+if not defined USERPROFILE (
+  set "SAY=error: neither CLAUDE_CONFIG_DIR nor USERPROFILE is set, so the default Claude Code config directory cannot be resolved."
+  call :say_err
+  set "SAY=       Pass the target root as the second argument, e.g.: install.bat claude C:\Users\you\.claude"
+  call :say_err
+  exit /b 1
+)
+set "TARGET_ROOT=%USERPROFILE%\.claude"
+exit /b 0
+
+:resolve_claude_config_dir
+set "TARGET_ROOT=%CLAUDE_CONFIG_DIR%"
+exit /b 0
+
 :ensure_dir
 if exist "%~1\" exit /b 0
 mkdir "%~1" 2>nul
@@ -162,11 +258,11 @@ call :say_err
 exit /b 1
 
 :install_local
-if not exist "%SCRIPT_DIR%devin\AGENTS.local.md" (
+if not exist "%SCRIPT_DIR%protocol\AGENTS.local.md" (
   echo   AGENTS.local.md  not present in repo; any existing local profile at the target is left untouched
   exit /b 0
 )
-copy /Y "%SCRIPT_DIR%devin\AGENTS.local.md" "%TARGET_ROOT%\AGENTS.local.md" >nul
+copy /Y "%SCRIPT_DIR%protocol\AGENTS.local.md" "%TARGET_ROOT%\AGENTS.local.md" >nul
 if errorlevel 1 (
   set "SAY=error: could not write %TARGET_ROOT%\AGENTS.local.md"
   call :say_err
@@ -174,8 +270,48 @@ if errorlevel 1 (
   call :say_err
   exit /b 1
 )
-for %%F in ("%SCRIPT_DIR%devin\AGENTS.local.md") do set "LOCAL_BYTES=%%~zF"
+for %%F in ("%SCRIPT_DIR%protocol\AGENTS.local.md") do set "LOCAL_BYTES=%%~zF"
 echo   AGENTS.local.md  written (%LOCAL_BYTES% bytes) (local profile and personal rules)
+exit /b 0
+
+:install_claude_shim
+set "CLAUDE_MD=%TARGET_ROOT%\CLAUDE.md"
+if not exist "%CLAUDE_MD%" goto :claude_shim_new
+findstr /c:"<!-- tenacior:start -->" "%CLAUDE_MD%" >nul
+if not errorlevel 1 (
+  findstr /c:"<!-- tenacior:end -->" "%CLAUDE_MD%" >nul
+  if errorlevel 1 (
+    set "SAY=error: %CLAUDE_MD% has a Tenacior start marker but no end marker"
+    call :say_err
+    set "SAY=       Fix or remove the block and re-run the installer."
+    call :say_err
+    exit /b 1
+  )
+  echo   CLAUDE.md  import block already present
+  exit /b 0
+)
+findstr /c:"<!-- tenacior:end -->" "%CLAUDE_MD%" >nul
+if not errorlevel 1 (
+  set "SAY=error: %CLAUDE_MD% has a Tenacior end marker but no start marker"
+  call :say_err
+  set "SAY=       Fix or remove the block and re-run the installer."
+  call :say_err
+  exit /b 1
+)
+>>"%CLAUDE_MD%" echo.
+>>"%CLAUDE_MD%" echo ^<!-- tenacior:start --^>
+>>"%CLAUDE_MD%" echo @AGENTS.md
+>>"%CLAUDE_MD%" echo @AGENTS.local.md
+>>"%CLAUDE_MD%" echo ^<!-- tenacior:end --^>
+echo   CLAUDE.md  import block added ^(@AGENTS.md, @AGENTS.local.md^)
+exit /b 0
+
+:claude_shim_new
+>"%CLAUDE_MD%" echo ^<!-- tenacior:start --^>
+>>"%CLAUDE_MD%" echo @AGENTS.md
+>>"%CLAUDE_MD%" echo @AGENTS.local.md
+>>"%CLAUDE_MD%" echo ^<!-- tenacior:end --^>
+echo   CLAUDE.md  import block added ^(@AGENTS.md, @AGENTS.local.md^)
 exit /b 0
 
 :robocopy_failed
