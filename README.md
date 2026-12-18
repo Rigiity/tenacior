@@ -13,6 +13,7 @@ Using the Tenacior protocols implies no affiliation, partnership, endorsement, o
 - `protocol/AGENTS.local.md` — your local profile and personal rules; gitignored, copied to the selected agent's config automatically when present.
 - `protocol/AGENTS.local.example.md` — template for the local profile.
 - `install.sh` / `install.bat` — cross-platform installers (bash for Linux/macOS, batch for Windows), with per-agent options.
+- `tests/` — installer tests for bash and PowerShell.
 
 Supported agents: Devin and Claude Code. Adding another agent is an installer adapter, not a separate copy of the protocols.
 
@@ -55,6 +56,15 @@ The installer copies `protocol/AGENTS.local.md` when it exists. When it does not
 2. Run the installer for your agent: `./install.sh devin` or `./install.sh claude` (or `install.bat devin` / `install.bat claude` on Windows).
 
 The installer copies `protocol/AGENTS.md` into the agent's global config (`~/.config/devin/` for Devin, `~/.claude/` or `$CLAUDE_CONFIG_DIR` for Claude Code), copies `protocol/AGENTS.local.md` when present, and mirrors every skill into the agent's skills directory. For Claude Code it also manages the `CLAUDE.md` import block. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. A target directory can be passed as the second argument for testing or non-default setups.
+
+## Testing
+
+Installer tests run locally on Linux/macOS and in CI on Windows:
+
+- Linux/macOS: `./tests/run.sh`
+- Windows: `pwsh -NoProfile -File tests/install-windows.ps1`
+
+The `windows-tests` GitHub Actions workflow runs the Windows tests on `windows-latest`. Linux tests run locally.
 
 ## Keeping agent attention
 
