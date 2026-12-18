@@ -14,6 +14,60 @@ We have used it extensively on Rigiity's internal and external projects, and it 
 
 Tenacior is intentionally heavier than a default agent setup. It asks for more planning, more review passes, and more context, and it trades tokens and time for quality. If token efficiency is your priority, this is not the right tool.
 
+## Is this for you?
+
+Tenacior is a good fit when:
+
+- The project is long-lived or the cost of a bad change is high.
+- You want the agent to plan before editing and verify each change.
+- You stay involved: reviewing plans, interrupting when something looks off, and checking the completion report.
+- You are willing to trade tokens and time for planning, review, and tests.
+
+Tenacior is a poor fit when:
+
+- You want an agent that runs autonomously without review.
+- You are optimizing for token cost or speed per task.
+- The task is a throwaway script or a one-off change.
+- You need runtime enforcement or a sandbox. Tenacior is instruction text that the agent follows, and you remain responsible for reviewing its output.
+
+## How it works
+
+Tenacior gives the agent a fixed workflow with gates between stages. At the start of each session the agent loads the `tenacior` skill, then checks which other skills apply as work moves along. The core loop is:
+
+1. **Map** with `structure`: read the README, map the layout and call chains, and find the toolchain and conventions before changing anything.
+2. **Plan** with `steps`: write a numbered plan with a definition of done, and agree on it before code changes.
+3. **Implement** with `clean-code`: after every file edit, run `review`, `correctness`, and `behavior` on that change.
+4. **Verify** with `writing-tests`, `rotten-tests`, and `mutation-checks`: tests must prove real behavior and catch deliberate breakage.
+5. **Report**: close with a completion report covering definition of done, todo status, behavior, and correctness.
+
+Other skills cover debugging, refactoring, project setup, licensing, dependencies, security, incidents, commits, artifact signing, and more. The always-on rules live in `protocol/AGENTS.md`, the skill index in `tenacior/SKILL.md`, and each skill in its own directory.
+
+Plans and reports scale with the size of the change; the gates apply either way. A direct instruction from you outranks the defaults, so you can adjust the process in the moment. The workflow is carried by instructions the agent reads, so its reliability depends on the model and on your attention. See [Keeping agent attention](#keeping-agent-attention) for the interrupt practice.
+
+## Quick start
+
+Requires Git and either Bash (Linux, macOS) or Command Prompt (Windows).
+
+Linux, macOS, or other Unix-like systems:
+
+```bash
+git clone https://github.com/Rigiity/tenacior
+cd tenacior
+./install.sh devin
+```
+
+`install.sh` is stored executable in Git, so a clone keeps it runnable. If your copy is not executable, run `bash install.sh devin` or `chmod +x install.sh` first.
+
+Windows:
+
+```bat
+git clone https://github.com/Rigiity/tenacior
+cd tenacior
+install.bat devin
+```
+
+Replace `devin` with `claude` or `pi` for those agents. The installer writes to the agent's global config directory; see [Agents](#agents) for the exact paths and [Trust and removal](#trust-and-removal) for what gets written.
+
 ## Layout
 
 - `<skill>/SKILL.md` — one skill per directory, auto-detected by the installers.
@@ -51,6 +105,16 @@ Imports work anywhere in `CLAUDE.md`, so the block is appended when the file alr
 
 `claude` and `claude-code` are both accepted for Claude Code, and `pi` for Pi. A target root can be passed as the second argument for testing or non-default setups.
 
+## Other agents
+
+Devin, Claude Code, and Pi have installers. Any agent that reads `AGENTS.md` and Agent Skills (`SKILL.md`) files can use the protocol manually:
+
+1. Copy `protocol/AGENTS.md` into the agent's global instructions. If the agent only reads project-level instructions, place it at the project root instead.
+2. If you use a local profile, copy `protocol/AGENTS.local.md` where the agent can read it, or append it to the global instructions when the agent has no separate import mechanism.
+3. Copy each skill directory (every top-level directory containing `SKILL.md`) into the agent's skills directory.
+
+Adding first-class support for another agent is an installer adapter, not a separate copy of the protocols.
+
 ## Local profile
 
 The public core in `protocol/AGENTS.md` stays org-neutral. Put the facts that are specific to your organization or project in `protocol/AGENTS.local.md`:
@@ -67,6 +131,19 @@ The installer copies `protocol/AGENTS.local.md` when it exists. When it does not
 2. Run the installer for your agent: `./install.sh devin`, `./install.sh claude`, or `./install.sh pi` (or `install.bat devin` / `install.bat claude` / `install.bat pi` on Windows).
 
 The installer copies `protocol/AGENTS.md` into the agent's global config (`~/.config/devin/` for Devin, `~/.claude/` or `$CLAUDE_CONFIG_DIR` for Claude Code, `~/.pi/agent/` or `$PI_CODING_AGENT_DIR` for Pi), copies `protocol/AGENTS.local.md` when present (for Pi, writes it to `APPEND_SYSTEM.md`), and mirrors every skill into the agent's skills directory. For Claude Code it also manages the `CLAUDE.md` import block. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. A target directory can be passed as the second argument for testing or non-default setups.
+
+## Trust and removal
+
+The installers are small shell and batch scripts that copy files from this repository into your agent's config. They run from your local clone, make no network requests, and collect no telemetry. They do not install hooks, start background processes, or touch shell profiles and system settings.
+
+They write `AGENTS.md`, the local profile when present (`AGENTS.local.md`, or `APPEND_SYSTEM.md` for Pi), the skill directories, and `skills/.tenacior-managed`, a manifest listing the skills Tenacior manages. For Claude Code, they create `CLAUDE.md` or append a marked import block to it. Existing skill directories that match a Tenacior skill are replaced; stale entries listed in the manifest are pruned. Other skill directories are left alone. For Pi, an existing `APPEND_SYSTEM.md` is left untouched with a warning unless it starts with the Tenacior managed header. The installer scripts are MIT licensed in `LICENSE-CODE`, and the tests in `tests/` cover the paths they write.
+
+To remove Tenacior:
+
+1. Delete `AGENTS.md` from the agent's config directory.
+2. Delete `AGENTS.local.md` if the installer wrote it. For Pi, delete `APPEND_SYSTEM.md` only if its first line is the Tenacior managed header; otherwise remove the Tenacior content from it manually.
+3. For Claude Code, remove the block from `<!-- tenacior:start -->` through `<!-- tenacior:end -->` in `CLAUDE.md`. Delete the file if that block was its only content.
+4. Delete the skill directories listed in `skills/.tenacior-managed`, then delete the manifest file. Keep any skills you installed yourself.
 
 ## Testing
 
