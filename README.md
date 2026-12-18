@@ -71,6 +71,8 @@ The `windows-tests` GitHub Actions workflow runs the Windows tests on `windows-l
 
 ## Keeping agent attention
 
+Tenacior is designed to be attended rather than used as an autonomous driver: its performance depends on prompt interrupts and the user's intuition.
+
 At the start of a task, it helps to end the prompt with `Follow protocol strictly.` rather than trusting the agent to reach for `AGENTS.md` and the protocol on its own. The effect depends on the model, but it costs one sentence and keeps attention on the workflow.
 
 Long sessions and large edits make it easy for an agent to skim its own work. When that happens, paste this into the agent's chat as an interrupt:
