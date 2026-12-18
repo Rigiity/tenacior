@@ -3,17 +3,17 @@ name: artifact-signing
 description: "Release artifact signing and verification with Sigstore Cosign: who signs, key handling, and verification workflow."
 ---
 
-This skill covers signing and verifying release artifacts (container images, binaries, archives). Git commit signing has its own rules under `commits`. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/artifact-signing.md
+This skill covers signing and verifying release artifacts (container images, binaries, archives). Git commit signing has its own rules under `commits`. Source material: https://docs.rigiity.com/handbook/tech-protocols/artifact-signing.md
 
 ## Who signs
 
-- Only management signs release artifacts. A Rigiity signature means a specific person in management reviewed and approved the release.
+- Only the project's designated signers sign release artifacts. A signature means a designated signer reviewed and approved the release.
 - Contributors never sign releases, and automation never signs them either. Agents count as automation: never sign, never invoke `cosign sign`, never handle the private key.
 - CI holds no signing keys. If you find signing keys or signing steps in CI configuration, report it as a security finding.
 
 ## Key handling
 
-- The organization's Cosign key pair lives in a central secure location accessible only to management. The private key is never committed, copied into CI secrets, or shared outside management.
+- The project's Cosign key pair lives in a central secure location accessible only to the designated signers. The private key is never committed, copied into CI secrets, or shared outside those signers.
 - The public key is published in the project's repository or documentation. Verifiers only ever need that one public key.
 - If the private key is lost or leaked, it is retired immediately, a new pair is generated, and the rotation is noted in the release notes of the first release signed with the replacement. If you're drafting those release notes, include the rotation note.
 

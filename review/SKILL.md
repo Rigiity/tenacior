@@ -49,7 +49,7 @@ Only report what you can defend by tracing code. If something looks suspicious b
 
 ## Out of scope
 
-Protocol compliance (CI setup, licensing, commit signing, dependency policy) is the `audit` skill's job, not this one. Verifying your own just-completed work is `correctness`, not this one; this skill is for reviewing a diff as an outside reader. The canonical review policy lives at https://docs.rigiity.com/handbook/tech-protocols/coding-standards/review.md
+Protocol compliance (CI setup, licensing, commit signing, dependency policy) is the `audit` skill's job, not this one. Verifying your own just-completed work is `correctness`, not this one; this skill is for reviewing a diff as an outside reader. The review source material lives at https://docs.rigiity.com/handbook/tech-protocols/coding-standards/review.md
 
 ## Next in the chain
 

@@ -3,7 +3,7 @@ name: clean-code
 description: "Write code that reads well across languages: general guidelines that travel between languages, plus the idiomatic conventions of the language actually in use."
 ---
 
-Clean code is what makes a codebase hold up for years: the next reader, often us months later, has to understand it, change it, and trust it. The AGENTS.md rules carry the always-on kernel; this skill carries the fuller discipline in two layers: guidelines that travel across languages sharing constructs, and the idioms of the language actually in use. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/coding-standards/writing-code.md
+Clean code is what makes a codebase hold up for years: the next reader, often us months later, has to understand it, change it, and trust it. The AGENTS.md rules carry the always-on kernel; this skill carries the fuller discipline in two layers: guidelines that travel across languages sharing constructs, and the idioms of the language actually in use. Source material: https://docs.rigiity.com/handbook/tech-protocols/coding-standards/writing-code.md
 
 ## Guidelines that travel
 

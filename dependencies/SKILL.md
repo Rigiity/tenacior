@@ -3,7 +3,7 @@ name: dependencies
 description: "Evaluate whether to add a dependency, audit it before adding, and pin it correctly."
 ---
 
-Every dependency is an audit obligation and attack surface that outlives the moment you add it. The default is the minimal trusted core: build from scratch when practical, and treat "add a package" as a decision that needs justification, not a reflex. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/security-guidelines.md (see evaluating dependencies and tools).
+Every dependency is an audit obligation and attack surface that outlives the moment you add it. The default is the minimal trusted core: build from scratch when practical, and treat "add a package" as a decision that needs justification, not a reflex. Source material: https://docs.rigiity.com/handbook/tech-protocols/security-guidelines.md (see evaluating dependencies and tools).
 
 ## The first question: do we need it at all?
 
@@ -22,7 +22,7 @@ If a dependency is warranted, audit before adding:
 - **Maintenance**: recent commits, maintainer responsiveness to issues, bus factor. A dead dependency is a future forced migration.
 - **Transitive weight**: what does it pull in? The dependency count you see is never the dependency count you get. Check the tree.
 - **Track record**: history of vulnerabilities, how they were handled, whether the package does anything odd (network calls, install scripts, telemetry).
-- **License**: compatible with the project's licensing, per https://docs.rigiity.com/handbook/legal/licensing-of-our-work.md
+- **License**: compatible with the project's licensing policy.
 - **Source hygiene**: prefers packages with readable source you could audit yourself. A minified blob or a package that hides its behavior fails the trusted-core bar.
 
 ## Adding it correctly

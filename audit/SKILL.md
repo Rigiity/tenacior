@@ -1,9 +1,9 @@
 ---
 name: audit
-description: "Check a whole repository against current Rigiity protocols and produce a compliance report. For repo-wide drift checks, not code review of a diff."
+description: "Check a whole repository against current Tenacior protocols and produce a compliance report. For repo-wide drift checks, not code review of a diff."
 ---
 
-You are auditing a repository for protocol drift: the gap between what the project does and what current Rigiity protocols require. Canonical policy lives at https://docs.rigiity.com/handbook/tech-protocols/repo-audits.md (Markdown; fetch it if you need the full text). This skill is the execution procedure.
+You are auditing a repository for protocol drift: the gap between what the project does and what current Tenacior protocols require. Source material lives at https://docs.rigiity.com/handbook/tech-protocols/repo-audits.md (Markdown; fetch it if you need the full text). This skill is the execution procedure.
 
 ## Step 0: Ask why
 
@@ -42,7 +42,7 @@ End with exactly one:
 
 - **Compliant**: state the date and the protocol version checked against. If the README lacks a criticality classification, flag that.
 - **Drift found**: a compliance plan, gaps ordered by criticality (full-rigor fixes first), each phrased as a trackable task.
-- **Not worth bringing forward**: if the project fails badly and is dormant, say so. That is an archiving recommendation per https://docs.rigiity.com/handbook/offboarding/archiving-projects.md, not a repair project.
+- **Not worth bringing forward**: if the project fails badly and is dormant, say so. That is an archiving recommendation (reference: Rigiity handbook, https://docs.rigiity.com/handbook/offboarding/archiving-projects.md), not a repair project.
 
 Never silently fix findings during the audit. Report them; remediation is a separate, approved step.
 

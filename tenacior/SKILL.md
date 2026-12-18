@@ -1,11 +1,13 @@
 ---
-name: rigiity
-description: "Always use this. Core context on Rigiity's mission, plus the index of when to invoke each other skill in this pack."
+name: tenacior
+description: "Always use this. Index of the Tenacior reliability protocols and when to invoke each skill in this pack."
 ---
 
-Rigiity is a small, volunteer-driven team (https://rigiity.com) building software, games, and infrastructure for longevity. Work happens in free time with no arbitrary deadlines: the only deadline is when the work is ready, and we'd rather ship something solid late than something rushed on schedule. Every release is expected to hold up for years, not months.
+Tenacior protocols, created by Rigiity (https://rigiity.com). Using them implies no affiliation, endorsement, or responsibility by Rigiity.
 
-Day-to-day behavior rules live in the org's always-on AGENTS.md; this skill carries the mission and the skill index. Canonical protocols live at https://docs.rigiity.com and are fetchable as Markdown (append `.md` to any page URL; the full index is at https://docs.rigiity.com/llms.txt). Consult them instead of guessing policy.
+These protocols are an open reliability workflow for software projects. Follow them strictly. The Rigiity handbook at https://docs.rigiity.com is the public source material behind them and is written for Rigiity's teams; read it as the standard behind these skills. Not every skill has a corresponding handbook page; some are independent, self-contained practices. Fetch any page as Markdown by appending `.md` to its URL, and see the full index at https://docs.rigiity.com/llms.txt.
+
+Day-to-day behavior rules live in the always-on `AGENTS.md`; this skill carries the protocol index.
 
 ## Skill index
 
@@ -18,7 +20,7 @@ Invoke the matching skill when its situation comes up:
 | Reviewing a diff or commit for bugs | `review` |
 | Verifying a task you just finished was done correctly | `correctness` |
 | Reporting whether a change altered behavior | `behavior` |
-| Checking a whole repository against Rigiity protocols | `audit` |
+| Checking a whole repository against the project's protocols | `audit` |
 | Tracking down a bug's root cause | `debugging` |
 | Writing new tests for code | `writing-tests` |
 | Checking whether existing tests verify anything | `rotten-tests` |

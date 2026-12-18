@@ -1,17 +1,30 @@
-# Rigiity Agent Skills
+# Tenacior Protocols
 
-The source of truth for Rigiity's agent skills and per-tool agent config, maintained by [Rigiity](https://rigiity.com). Pull the repo, run the installer, and your coding agent runs on the org's principles and context.
+Tenacior is an open reliability workflow for coding agents, created by [Rigiity](https://rigiity.com). This repository is the source of truth for the Tenacior protocols and per-tool agent config. Pull the repo, run the installer, and your coding agent runs on the Tenacior workflow.
+
+Using the Tenacior protocols implies no affiliation, partnership, endorsement, or responsibility by Rigiity. Rigiity is not responsible for projects, agents, or outputs that use these protocols. The name Tenacior is Latin for "more tenacious."
 
 > **Criticality: lightweight.** Advisory agent skills, not depended-on software. Output is still reviewed and verified downstream.
 
 ## Layout
 
 - `<skill>/SKILL.md` — one skill per directory, auto-detected by the installers.
-- `devin/AGENTS.md` — the org's always-on agent config for Devin.
-- `devin/AGENTS.local.md` — personal rules; never committed, copied to the agent config automatically when present.
+- `devin/AGENTS.md` — the org-neutral Tenacior protocol config for Devin.
+- `devin/AGENTS.local.md` — your local profile and personal rules; gitignored, copied to the agent config automatically when present.
+- `devin/AGENTS.local.example.md` — template for the local profile.
 - `install.sh` / `install.bat` — cross-platform installers (bash for Linux/macOS, batch for Windows).
 
 Support for other agents' rules and skills directories comes as-needed; Devin is the first.
+
+## Local profile
+
+The public core in `devin/AGENTS.md` stays org-neutral. Put the facts that are specific to your organization or project in `devin/AGENTS.local.md`:
+
+1. Copy `devin/AGENTS.local.example.md` to `devin/AGENTS.local.md`.
+2. Fill in the organization profile (name, mission, website, source material, designated release signers, key custody, commit signing method, supported systems, units preference, license policy) and any personal rules.
+3. Run the installer.
+
+The installer copies `devin/AGENTS.local.md` when it exists. When it does not, an existing local profile at the target is left untouched.
 
 ## Staying up to date
 
@@ -35,19 +48,29 @@ This is a manual check, not a skill, and that is deliberate. A skill only runs w
 ## Conventions
 
 - One `SKILL.md` per skill directory, with quoted `name` and `description` frontmatter (colons break unquoted values). The installers auto-detect skills; no registry update needed for them.
-- `rigiity/SKILL.md` is the pack's root index: every skill gets a row in its table.
+- `tenacior/SKILL.md` is the pack's root index: every skill gets a row in its table.
 - Skills end with a `## Next in the chain` section naming the skills to invoke next given what just happened; the situational list in `devin/AGENTS.md` stays the canonical index.
-- Commits: SSH-signed, conventional prefixes (`feat:`, `fix:`, `chore:`), one imperative subject line, no body.
+- Commits: signed, conventional prefixes (`feat:`, `fix:`, `chore:`), one imperative subject line, no body.
 - Line endings are pinned in `.gitattributes`: `*.sh` stays LF, `*.bat` gets CRLF.
 
 ### Adding a skill
 
 1. Create `<skill>/SKILL.md` with quoted frontmatter.
-2. Add a row to the index table in `rigiity/SKILL.md`.
+2. Add a row to the index table in `tenacior/SKILL.md`.
 3. If the skill has a situational trigger, add a matching bullet to the "Situational invocations" list in `devin/AGENTS.md`.
-4. Link the canonical handbook page on docs.rigiity.com when one exists, and cross-reference related skills.
+4. Link the source material on docs.rigiity.com when a corresponding page exists (some skills are independent and have none), and cross-reference related skills.
 5. Run the installer to sync.
 
-## Related
+## Source material
 
-Our public protocols (coding standards, testing, review, security) live at [docs.rigiity.com](https://docs.rigiity.com). These skills complement them; they don't replace them.
+The Rigiity handbook at [docs.rigiity.com](https://docs.rigiity.com) is the public source material behind these protocols. It is written for Rigiity's teams; read it as the standard behind the skills. Not every skill has a corresponding handbook page; some are independent, self-contained practices. These skills complement the handbook; they don't replace it.
+
+## Attribution and license
+
+Tenacior protocols, created by [Rigiity](https://rigiity.com). Using them implies no affiliation, partnership, endorsement, or responsibility by Rigiity.
+
+- Protocol text and skills: Creative Commons Attribution 4.0 International (CC BY 4.0). See `LICENSE`.
+- Installer scripts: MIT License. See `LICENSE-CODE`.
+- See `NOTICE` for attribution details.
+
+The Rigiity handbook at docs.rigiity.com is Rigiity's documentation and carries its own license.

@@ -1,0 +1,13 @@
+Tenacior Protocols
+Created by Rigiity (https://rigiity.com)
+
+Copyright (c) 2026 Rigiity
+
+Tenacior is an open reliability workflow for software projects.
+
+Using the Tenacior protocols implies no affiliation, partnership, endorsement, or responsibility by Rigiity. Rigiity is not responsible for projects, agents, or outputs that use these protocols.
+
+Licensing:
+- Protocol text and skills (everything except the installer scripts): Creative Commons Attribution 4.0 International (CC BY 4.0). See LICENSE.
+- Installer scripts (install.sh, install.bat): MIT License. See LICENSE-CODE.
+- The Rigiity handbook at https://docs.rigiity.com is the source material behind these protocols and carries its own license.

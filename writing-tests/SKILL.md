@@ -3,7 +3,7 @@ name: writing-tests
 description: "How to write genuine correctness tests that verify real behavior, not just that code runs."
 ---
 
-Tests exist to verify behavior: given valid input, the right output; given invalid input, the right error. A test that can't fail is worse than none, because it manufactures confidence while verifying nothing. Canonical policy: https://docs.rigiity.com/handbook/tech-protocols/coding-standards/testing.md
+Tests exist to verify behavior: given valid input, the right output; given invalid input, the right error. A test that can't fail is worse than none, because it manufactures confidence while verifying nothing. Source material: https://docs.rigiity.com/handbook/tech-protocols/coding-standards/testing.md
 
 ## Test types to cover
 
