@@ -15,7 +15,7 @@ Using the Tenacior protocols implies no affiliation, partnership, endorsement, o
 - `install.sh` / `install.bat` — cross-platform installers (bash for Linux/macOS, batch for Windows), with per-agent options.
 - `tests/` — installer tests for bash and PowerShell.
 
-Supported agents: Devin and Claude Code. Adding another agent is an installer adapter, not a separate copy of the protocols.
+Supported agents: Devin, Claude Code, and Pi. Adding another agent is an installer adapter, not a separate copy of the protocols.
 
 ## Agents
 
@@ -24,6 +24,7 @@ The installers take an agent name and an optional target root:
 ```text
 ./install.sh devin
 ./install.sh claude
+./install.sh pi
 ```
 
 - **Devin:** reads `AGENTS.md` and `AGENTS.local.md` directly from `~/.config/devin/` (`%APPDATA%\devin\` on Windows) and global skills from `~/.config/devin/skills/`.
@@ -38,7 +39,9 @@ The installers take an agent name and an optional target root:
 
 Imports work anywhere in `CLAUDE.md`, so the block is appended when the file already exists and existing content is kept. Global skills go in `~/.claude/skills/`.
 
-`claude` and `claude-code` are both accepted as the agent name. A target root can be passed as the second argument for testing or non-default setups.
+- **Pi:** reads `AGENTS.md` from `~/.pi/agent/` (`%USERPROFILE%\.pi\agent\` on Windows) or `$PI_CODING_AGENT_DIR`, and global skills from `~/.pi/agent/skills/`. The installer writes the shared `AGENTS.md` and puts the local profile in `APPEND_SYSTEM.md`, since Pi does not read `AGENTS.local.md` natively. If `APPEND_SYSTEM.md` already exists without the installer's managed header, it is left untouched with a warning. If `AGENTS.override.md` exists in the agent directory, Pi uses it instead of `AGENTS.md`, and the installer warns. A trusted project `.pi/APPEND_SYSTEM.md` takes precedence over the agent-directory file.
+
+`claude` and `claude-code` are both accepted for Claude Code, and `pi` for Pi. A target root can be passed as the second argument for testing or non-default setups.
 
 ## Local profile
 
@@ -46,16 +49,16 @@ The public core in `protocol/AGENTS.md` stays org-neutral. Put the facts that ar
 
 1. Copy `protocol/AGENTS.local.example.md` to `protocol/AGENTS.local.md`.
 2. Fill in the organization profile (name, mission, website, source material, designated release signers, key custody, commit signing method, supported systems, units preference, license policy) and any personal rules.
-3. Run the installer for your agent (`./install.sh devin` or `./install.sh claude`).
+3. Run the installer for your agent (`./install.sh devin`, `./install.sh claude`, or `./install.sh pi`).
 
-The installer copies `protocol/AGENTS.local.md` when it exists. When it does not, an existing local profile at the target is left untouched. For Claude Code, the `CLAUDE.md` block imports `AGENTS.local.md`; if the file is absent, the missing import is ignored.
+The installer copies `protocol/AGENTS.local.md` when it exists. When it does not, an existing local profile at the target is left untouched. For Claude Code, the `CLAUDE.md` block imports `AGENTS.local.md`; if the file is absent, the missing import is ignored. For Pi, the local profile is written to `APPEND_SYSTEM.md` with a managed header; an existing user-authored `APPEND_SYSTEM.md` is left untouched with a warning.
 
 ## Staying up to date
 
 1. `git pull` this repo.
-2. Run the installer for your agent: `./install.sh devin` or `./install.sh claude` (or `install.bat devin` / `install.bat claude` on Windows).
+2. Run the installer for your agent: `./install.sh devin`, `./install.sh claude`, or `./install.sh pi` (or `install.bat devin` / `install.bat claude` / `install.bat pi` on Windows).
 
-The installer copies `protocol/AGENTS.md` into the agent's global config (`~/.config/devin/` for Devin, `~/.claude/` or `$CLAUDE_CONFIG_DIR` for Claude Code), copies `protocol/AGENTS.local.md` when present, and mirrors every skill into the agent's skills directory. For Claude Code it also manages the `CLAUDE.md` import block. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. A target directory can be passed as the second argument for testing or non-default setups.
+The installer copies `protocol/AGENTS.md` into the agent's global config (`~/.config/devin/` for Devin, `~/.claude/` or `$CLAUDE_CONFIG_DIR` for Claude Code, `~/.pi/agent/` or `$PI_CODING_AGENT_DIR` for Pi), copies `protocol/AGENTS.local.md` when present (for Pi, writes it to `APPEND_SYSTEM.md`), and mirrors every skill into the agent's skills directory. For Claude Code it also manages the `CLAUDE.md` import block. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. A target directory can be passed as the second argument for testing or non-default setups.
 
 ## Testing
 

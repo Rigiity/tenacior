@@ -7,6 +7,7 @@ trap 'rm -rf "$TMP_ROOT"' EXIT
 FAKE_HOME="$TMP_ROOT/home"
 mkdir -p "$FAKE_HOME"
 unset CLAUDE_CONFIG_DIR || true
+unset PI_CODING_AGENT_DIR || true
 cd "$TMP_ROOT"
 
 fail() {
@@ -81,6 +82,7 @@ run_install "$REPO_ROOT" --help
 grep -qF "Usage: install.sh" <<< "$LAST_OUTPUT" || fail "help missing usage"
 grep -qF "devin" <<< "$LAST_OUTPUT" || fail "help missing devin"
 grep -qF "claude" <<< "$LAST_OUTPUT" || fail "help missing claude"
+grep -qF "Pi coding agent" <<< "$LAST_OUTPUT" || fail "help missing pi"
 pass "help"
 
 run_install "$REPO_ROOT"
@@ -193,6 +195,88 @@ run_install "$copy" claude "$dir_target"
 grep -qF "could not write" <<< "$LAST_OUTPUT" || fail "CLAUDE.md directory error missing"
 pass "CLAUDE.md directory error"
 
+copy="$TMP_ROOT/repo-pi"
+make_repo_copy "$copy"
+pi_target="$TMP_ROOT/pi"
+run_install "$copy" pi "$pi_target"
+[ "$LAST_STATUS" -eq 0 ] || fail "pi install exited $LAST_STATUS: $LAST_OUTPUT"
+grep -qF "agent:  Pi" <<< "$LAST_OUTPUT" || fail "pi banner missing"
+grep -qF "not present in repo; any existing APPEND_SYSTEM.md at the target is left untouched" <<< "$LAST_OUTPUT" || fail "pi missing-local message"
+assert_file "$pi_target/AGENTS.md"
+assert_no_file "$pi_target/AGENTS.local.md"
+assert_no_file "$pi_target/APPEND_SYSTEM.md"
+assert_file "$pi_target/skills/tenacior/SKILL.md"
+assert_file "$pi_target/skills/.tenacior-managed"
+assert_no_file "$pi_target/CLAUDE.md"
+assert_no_file "$pi_target/AGENTS.override.md"
+cmp -s "$copy/protocol/AGENTS.md" "$pi_target/AGENTS.md" || fail "pi AGENTS.md mismatch"
+pass "pi fresh install"
+
+copy="$TMP_ROOT/repo-pi-profile"
+make_repo_copy "$copy"
+add_local_profile "$copy" "unique pi profile marker"
+pi_profile="$TMP_ROOT/pi-profile"
+run_install "$copy" pi "$pi_profile"
+[ "$LAST_STATUS" -eq 0 ] || fail "pi profile install exited $LAST_STATUS: $LAST_OUTPUT"
+assert_file "$pi_profile/AGENTS.md"
+assert_not_contains "$pi_profile/AGENTS.md" "unique pi profile marker"
+assert_no_file "$pi_profile/AGENTS.local.md"
+assert_file "$pi_profile/APPEND_SYSTEM.md"
+assert_contains "$pi_profile/APPEND_SYSTEM.md" "<!-- Managed by the Tenacior installer. Edit protocol/AGENTS.local.md instead. -->"
+assert_contains "$pi_profile/APPEND_SYSTEM.md" "unique pi profile marker"
+assert_line_count "$pi_profile/APPEND_SYSTEM.md" "<!-- Managed by the Tenacior installer. Edit protocol/AGENTS.local.md instead. -->" 1
+grep -qF "APPEND_SYSTEM.md  written (local profile," <<< "$LAST_OUTPUT" || fail "pi profile written message missing"
+cmp -s "$copy/protocol/AGENTS.md" "$pi_profile/AGENTS.md" || fail "pi AGENTS.md should stay protocol-only"
+run_install "$copy" pi "$pi_profile"
+[ "$LAST_STATUS" -eq 0 ] || fail "pi second install exited $LAST_STATUS"
+assert_line_count "$pi_profile/APPEND_SYSTEM.md" "<!-- Managed by the Tenacior installer. Edit protocol/AGENTS.local.md instead. -->" 1
+assert_line_count "$pi_profile/APPEND_SYSTEM.md" "unique pi profile marker" 1
+pass "pi writes local profile to APPEND_SYSTEM.md"
+
+pi_foreign="$TMP_ROOT/pi-foreign"
+mkdir -p "$pi_foreign"
+printf 'my own system instructions\n' > "$pi_foreign/APPEND_SYSTEM.md"
+run_install "$copy" pi "$pi_foreign"
+[ "$LAST_STATUS" -eq 0 ] || fail "pi foreign APPEND_SYSTEM.md exited $LAST_STATUS"
+grep -qF "already exists and is not managed by Tenacior" <<< "$LAST_OUTPUT" || fail "pi foreign warning missing"
+assert_contains "$pi_foreign/APPEND_SYSTEM.md" "my own system instructions"
+assert_not_contains "$pi_foreign/APPEND_SYSTEM.md" "unique pi profile marker"
+assert_not_contains "$pi_foreign/APPEND_SYSTEM.md" "<!-- Managed by the Tenacior installer."
+assert_file "$pi_foreign/AGENTS.md"
+pass "pi preserves foreign APPEND_SYSTEM.md"
+
+pi_dir="$TMP_ROOT/pi-append-dir"
+mkdir -p "$pi_dir/APPEND_SYSTEM.md"
+run_install "$copy" pi "$pi_dir"
+[ "$LAST_STATUS" -eq 0 ] || fail "pi APPEND_SYSTEM.md directory exited $LAST_STATUS"
+grep -qF "is a directory; the local profile was not installed" <<< "$LAST_OUTPUT" || fail "pi directory warning missing"
+assert_file "$pi_dir/AGENTS.md"
+pass "pi APPEND_SYSTEM.md directory warning"
+
+pi_override="$TMP_ROOT/pi-override"
+mkdir -p "$pi_override"
+printf 'my override\n' > "$pi_override/AGENTS.override.md"
+run_install "$copy" pi "$pi_override"
+[ "$LAST_STATUS" -eq 0 ] || fail "pi override exited $LAST_STATUS"
+grep -qF "AGENTS.override.md exists; Pi reads it instead of AGENTS.md" <<< "$LAST_OUTPUT" || fail "pi override warning missing"
+assert_contains "$pi_override/AGENTS.override.md" "my override"
+assert_file "$pi_override/AGENTS.md"
+pass "pi AGENTS.override.md warning"
+
+copy_pi_nolocal="$TMP_ROOT/repo-pi-nolocal"
+make_repo_copy "$copy_pi_nolocal"
+pi_nolocal="$TMP_ROOT/pi-nolocal"
+mkdir -p "$pi_nolocal"
+printf 'keep me\n' > "$pi_nolocal/APPEND_SYSTEM.md"
+cp "$pi_nolocal/APPEND_SYSTEM.md" "$TMP_ROOT/pi-keep-expected"
+run_install "$copy_pi_nolocal" pi "$pi_nolocal"
+[ "$LAST_STATUS" -eq 0 ] || fail "pi missing-local install exited $LAST_STATUS"
+grep -qF "not present in repo; any existing APPEND_SYSTEM.md at the target is left untouched" <<< "$LAST_OUTPUT" || fail "pi missing-local message"
+cmp -s "$TMP_ROOT/pi-keep-expected" "$pi_nolocal/APPEND_SYSTEM.md" || fail "pi target APPEND_SYSTEM.md was modified"
+assert_file "$pi_nolocal/AGENTS.md"
+cmp -s "$copy_pi_nolocal/protocol/AGENTS.md" "$pi_nolocal/AGENTS.md" || fail "pi missing-local AGENTS.md mismatch"
+pass "pi missing local profile leaves APPEND_SYSTEM.md untouched"
+
 copy_nolocal="$TMP_ROOT/repo-nolocal"
 make_repo_copy "$copy_nolocal"
 for agent in devin claude; do
@@ -209,7 +293,7 @@ pass "missing local profile leaves target untouched"
 
 copy_plain="$TMP_ROOT/repo-plain"
 make_repo_copy "$copy_plain"
-for agent in devin claude; do
+for agent in devin claude pi; do
   target="$TMP_ROOT/prune-$agent"
   mkdir -p "$target/skills/rigiity" "$target/skills/stale-skill" "$target/skills/user-skill"
   touch "$target/skills/rigiity/SKILL.md" "$target/skills/stale-skill/SKILL.md" "$target/skills/user-skill/SKILL.md"
@@ -222,7 +306,7 @@ for agent in devin claude; do
 done
 pass "stale skill pruning keeps user skills"
 
-for agent in devin claude; do
+for agent in devin claude pi; do
   target="$TMP_ROOT/migrate-$agent"
   mkdir -p "$target/skills/rigiity"
   touch "$target/skills/rigiity/SKILL.md"
@@ -262,6 +346,33 @@ set -e
 [ "$status" -eq 0 ] || fail "claude config dir target exited $status: $out"
 assert_file "$claude_env/CLAUDE.md"
 assert_no_file "$config_home/.claude/CLAUDE.md"
+
+pi_home="$TMP_ROOT/pi-default-home"
+mkdir -p "$pi_home"
+set +e
+out="$(HOME="$pi_home" env -u PI_CODING_AGENT_DIR "$copy_plain/install.sh" pi 2>&1)"
+status=$?
+set -e
+[ "$status" -eq 0 ] || fail "pi default target exited $status: $out"
+assert_file "$pi_home/.pi/agent/AGENTS.md"
+
+pi_agent_dir="$TMP_ROOT/pi-agent-dir"
+set +e
+out="$(HOME="$pi_home" PI_CODING_AGENT_DIR="$pi_agent_dir" "$copy_plain/install.sh" pi 2>&1)"
+status=$?
+set -e
+[ "$status" -eq 0 ] || fail "pi env target exited $status: $out"
+assert_file "$pi_agent_dir/AGENTS.md"
+
+pi_tilde_home="$TMP_ROOT/pi-tilde-home"
+mkdir -p "$pi_tilde_home"
+set +e
+out="$(HOME="$pi_tilde_home" PI_CODING_AGENT_DIR="~/pi-tilde" "$copy_plain/install.sh" pi 2>&1)"
+status=$?
+set -e
+[ "$status" -eq 0 ] || fail "pi tilde target exited $status: $out"
+assert_file "$pi_tilde_home/pi-tilde/AGENTS.md"
+assert_no_file "$pi_tilde_home/.pi/agent/AGENTS.md"
 pass "default targets"
 
 alias_target="$TMP_ROOT/alias"

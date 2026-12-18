@@ -4,7 +4,7 @@ setlocal DisableDelayedExpansion EnableExtensions
 rem Tenacior protocols installer: copies the shared protocol into the selected
 rem coding agent's global config directory.
 rem Usage: install.bat <agent> [target-root]
-rem   agents: devin, claude (alias: claude-code)
+rem   agents: devin, claude (alias: claude-code), pi
 rem Delayed expansion stays off so values containing ! survive assignment;
 rem output that embeds paths goes through :say, which enables it locally so
 rem & and friends in paths cannot break the parser.
@@ -17,9 +17,9 @@ set "TARGET_ROOT=%~2"
 
 if not defined AGENT (
   if defined RAW_AGENT (
-    set "SAY=error: agent is empty; choose one of: devin, claude"
+    set "SAY=error: agent is empty; choose one of: devin, claude, pi"
   ) else (
-    set "SAY=error: no agent specified; choose one of: devin, claude"
+    set "SAY=error: no agent specified; choose one of: devin, claude, pi"
   )
   call :say_err
   call :usage
@@ -43,7 +43,8 @@ if not "%~3"=="" (
 if /i "%AGENT%"=="devin" goto :agent_devin
 if /i "%AGENT%"=="claude" goto :agent_claude
 if /i "%AGENT%"=="claude-code" goto :agent_claude
-set "SAY=error: unknown agent '%AGENT%'; choose one of: devin, claude"
+if /i "%AGENT%"=="pi" goto :agent_pi
+set "SAY=error: unknown agent '%AGENT%'; choose one of: devin, claude, pi"
 call :say_err
 call :usage
 exit /b 1
@@ -51,11 +52,19 @@ exit /b 1
 :agent_devin
 set "AGENT_LABEL=Devin"
 set "NEEDS_CLAUDE_SHIM=0"
+set "PI_APPEND_PROFILE=0"
 goto :agent_ready
 
 :agent_claude
 set "AGENT_LABEL=Claude Code"
 set "NEEDS_CLAUDE_SHIM=1"
+set "PI_APPEND_PROFILE=0"
+goto :agent_ready
+
+:agent_pi
+set "AGENT_LABEL=Pi"
+set "NEEDS_CLAUDE_SHIM=0"
+set "PI_APPEND_PROFILE=1"
 
 :agent_ready
 if defined TARGET_ROOT goto :target_ready
@@ -69,17 +78,17 @@ call :resolve_default_target || exit /b 1
 :target_ready
 if "%TARGET_ROOT:~-1%"=="\" set "TARGET_ROOT=%TARGET_ROOT:~0,-1%"
 if not defined TARGET_ROOT (
-  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude"
+  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude or C:\Users\you\.pi\agent"
   call :say_err
   exit /b 1
 )
 if "%TARGET_ROOT%"=="\" (
-  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude"
+  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude or C:\Users\you\.pi\agent"
   call :say_err
   exit /b 1
 )
 if "%TARGET_ROOT:~-1%"==":" (
-  set "SAY=error: refusing to use a drive root as the target root; pass a real directory like C:\Users\you\.claude"
+  set "SAY=error: refusing to use a drive root as the target root; pass a real directory like C:\Users\you\.claude or C:\Users\you\.pi\agent"
   call :say_err
   exit /b 1
 )
@@ -208,6 +217,7 @@ echo.
 echo Agents:
 echo   devin    Devin CLI; default %%APPDATA%%\devin
 echo   claude   Claude Code; default %%USERPROFILE%%\.claude, or %%CLAUDE_CONFIG_DIR%% when set; alias claude-code
+echo   pi       Pi coding agent; default %%USERPROFILE%%\.pi\agent, or %%PI_CODING_AGENT_DIR%% when set
 echo.
 echo Arguments:
 echo   agent        Which agent to install for.
@@ -216,10 +226,12 @@ echo.
 echo Examples:
 echo   install.bat devin
 echo   install.bat claude
+echo   install.bat pi
 echo   install.bat claude C:\Users\you\.claude
 exit /b 0
 
 :resolve_default_target
+if /i "%AGENT%"=="pi" goto :resolve_pi_target
 if "%NEEDS_CLAUDE_SHIM%"=="1" goto :resolve_claude_target
 if not defined APPDATA (
   set "SAY=error: APPDATA is not set, so the default Devin config directory cannot be resolved."
@@ -229,6 +241,34 @@ if not defined APPDATA (
   exit /b 1
 )
 set "TARGET_ROOT=%APPDATA%\devin"
+exit /b 0
+
+:resolve_pi_target
+if not defined PI_CODING_AGENT_DIR goto :resolve_pi_default
+set "PI_AGENT_DIR=%PI_CODING_AGENT_DIR%"
+if not "%PI_CODING_AGENT_DIR:~0,1%"=="~" goto :resolve_pi_env_done
+if not defined USERPROFILE (
+  set "SAY=error: PI_CODING_AGENT_DIR starts with '~' but USERPROFILE is not set, so the default Pi config directory cannot be resolved."
+  call :say_err
+  set "SAY=       Pass the target root as the second argument, e.g.: install.bat pi C:\Users\you\.pi\agent"
+  call :say_err
+  exit /b 1
+)
+set "PI_AGENT_DIR=%USERPROFILE%%PI_CODING_AGENT_DIR:~1%"
+set "PI_AGENT_DIR=%PI_AGENT_DIR:/=\%"
+:resolve_pi_env_done
+set "TARGET_ROOT=%PI_AGENT_DIR%"
+exit /b 0
+
+:resolve_pi_default
+if not defined USERPROFILE (
+  set "SAY=error: neither PI_CODING_AGENT_DIR nor USERPROFILE is set, so the default Pi config directory cannot be resolved."
+  call :say_err
+  set "SAY=       Pass the target root as the second argument, e.g.: install.bat pi C:\Users\you\.pi\agent"
+  call :say_err
+  exit /b 1
+)
+set "TARGET_ROOT=%USERPROFILE%\.pi\agent"
 exit /b 0
 
 :resolve_claude_target
@@ -258,6 +298,7 @@ call :say_err
 exit /b 1
 
 :install_local
+if "%PI_APPEND_PROFILE%"=="1" goto :install_pi_local
 if not exist "%SCRIPT_DIR%protocol\AGENTS.local.md" (
   echo   AGENTS.local.md  not present in repo; any existing local profile at the target is left untouched
   exit /b 0
@@ -272,6 +313,61 @@ if errorlevel 1 (
 )
 for %%F in ("%SCRIPT_DIR%protocol\AGENTS.local.md") do set "LOCAL_BYTES=%%~zF"
 echo   AGENTS.local.md  written (%LOCAL_BYTES% bytes) (local profile and personal rules)
+exit /b 0
+
+:install_pi_local
+call :warn_pi_override
+if not exist "%SCRIPT_DIR%protocol\AGENTS.local.md" (
+  echo   AGENTS.local.md  not present in repo; any existing APPEND_SYSTEM.md at the target is left untouched
+  exit /b 0
+)
+if exist "%TARGET_ROOT%\APPEND_SYSTEM.md\" (
+  set "SAY=warning: %TARGET_ROOT%\APPEND_SYSTEM.md is a directory; the local profile was not installed"
+  call :say_err
+  exit /b 0
+)
+if exist "%TARGET_ROOT%\APPEND_SYSTEM.md" (
+  findstr /b /c:"<!-- Managed by the Tenacior installer. Edit protocol/AGENTS.local.md instead. -->" "%TARGET_ROOT%\APPEND_SYSTEM.md" >nul
+  if errorlevel 2 (
+    set "SAY=error: could not read %TARGET_ROOT%\APPEND_SYSTEM.md"
+    call :say_err
+    set "SAY=       Check permissions on that file."
+    call :say_err
+    exit /b 1
+  )
+  if errorlevel 1 (
+    set "SAY=warning: %TARGET_ROOT%\APPEND_SYSTEM.md already exists and is not managed by Tenacior; the local profile was not installed"
+    call :say_err
+    set "SAY=         Move your existing content into protocol\AGENTS.local.md, or merge the local profile manually."
+    call :say_err
+    exit /b 0
+  )
+)
+>"%TARGET_ROOT%\APPEND_SYSTEM.md" echo ^<!-- Managed by the Tenacior installer. Edit protocol/AGENTS.local.md instead. --^>
+if errorlevel 1 (
+  set "SAY=error: could not write %TARGET_ROOT%\APPEND_SYSTEM.md"
+  call :say_err
+  set "SAY=       Check permissions on %TARGET_ROOT%."
+  call :say_err
+  exit /b 1
+)
+type "%SCRIPT_DIR%protocol\AGENTS.local.md" >> "%TARGET_ROOT%\APPEND_SYSTEM.md"
+if errorlevel 1 (
+  set "SAY=error: could not write %TARGET_ROOT%\APPEND_SYSTEM.md"
+  call :say_err
+  set "SAY=       Check permissions on %TARGET_ROOT%."
+  call :say_err
+  exit /b 1
+)
+for %%F in ("%TARGET_ROOT%\APPEND_SYSTEM.md") do set "APPEND_BYTES=%%~zF"
+echo   APPEND_SYSTEM.md  written (local profile, %APPEND_BYTES% bytes)
+exit /b 0
+
+:warn_pi_override
+if exist "%TARGET_ROOT%\AGENTS.override.md" if not exist "%TARGET_ROOT%\AGENTS.override.md\" (
+  set "SAY=warning: %TARGET_ROOT%\AGENTS.override.md exists; Pi reads it instead of AGENTS.md in that directory"
+  call :say_err
+)
 exit /b 0
 
 :install_claude_shim

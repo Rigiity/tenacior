@@ -105,6 +105,7 @@ try {
   Assert-True ($r.Output.Contains('Usage: install.bat')) 'help missing usage'
   Assert-True ($r.Output.Contains('devin')) 'help missing devin'
   Assert-True ($r.Output.Contains('claude')) 'help missing claude'
+  Assert-True ($r.Output.Contains('Pi coding agent')) 'help missing pi'
   if ($script:Failed -eq $before) { Pass 'help' }
 
   $before = $script:Failed
@@ -229,6 +230,91 @@ try {
   if ($script:Failed -eq $before) { Pass 'read-only CLAUDE.md error' }
 
   $before = $script:Failed
+  $copy = Copy-Repo 'repo-pi'
+  $piTarget = New-TestDir 'pi'
+  $r = Invoke-Installer $copy @('pi', $piTarget)
+  Assert-True ($r.ExitCode -eq 0) "pi install exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('agent:  Pi')) 'pi banner missing'
+  Assert-True ($r.Output.Contains('not present in repo; any existing APPEND_SYSTEM.md at the target is left untouched')) 'pi missing-local message'
+  Assert-FileExists (Join-Path $piTarget 'AGENTS.md') 'pi AGENTS.md missing'
+  Assert-NoFile (Join-Path $piTarget 'AGENTS.local.md') 'pi AGENTS.local.md should be absent'
+  Assert-NoFile (Join-Path $piTarget 'APPEND_SYSTEM.md') 'pi APPEND_SYSTEM.md should be absent without a local profile'
+  Assert-FileExists (Join-Path $piTarget 'skills\tenacior\SKILL.md') 'pi tenacior skill missing'
+  Assert-FileExists (Join-Path $piTarget 'skills\.tenacior-managed') 'pi manifest missing'
+  Assert-NoFile (Join-Path $piTarget 'CLAUDE.md') 'pi target should not get CLAUDE.md'
+  Assert-True ((Read-Text (Join-Path $piTarget 'AGENTS.md')) -eq (Read-Text (Join-Path $copy 'protocol\AGENTS.md'))) 'pi AGENTS.md mismatch'
+  if ($script:Failed -eq $before) { Pass 'pi fresh install' }
+
+  $before = $script:Failed
+  $copy = Copy-Repo 'repo-pi-profile' -WithLocalProfile -ProfileText 'unique pi profile marker'
+  $piProfile = New-TestDir 'pi-profile'
+  $r = Invoke-Installer $copy @('pi', $piProfile)
+  Assert-True ($r.ExitCode -eq 0) "pi profile install exited $($r.ExitCode): $($r.Output)"
+  $piAgents = Join-Path $piProfile 'AGENTS.md'
+  $piAppend = Join-Path $piProfile 'APPEND_SYSTEM.md'
+  Assert-FileExists $piAgents 'pi profile AGENTS.md missing'
+  Assert-NotContains $piAgents 'unique pi profile marker' 'pi AGENTS.md should stay protocol-only'
+  Assert-NoFile (Join-Path $piProfile 'AGENTS.local.md') 'pi AGENTS.local.md should be absent'
+  Assert-FileExists $piAppend 'pi APPEND_SYSTEM.md missing'
+  Assert-Contains $piAppend '<!-- Managed by the Tenacior installer. Edit protocol/AGENTS.local.md instead. -->' 'pi APPEND_SYSTEM.md header missing'
+  Assert-Contains $piAppend 'unique pi profile marker' 'pi local profile marker missing'
+  Assert-OccurrenceCount $piAppend '<!-- Managed by the Tenacior installer. Edit protocol/AGENTS.local.md instead. -->' 1 'pi header count wrong'
+  Assert-True ($r.Output.Contains('APPEND_SYSTEM.md  written (local profile,')) 'pi profile written message missing'
+  Assert-True ((Read-Text $piAgents) -eq (Read-Text (Join-Path $copy 'protocol\AGENTS.md'))) 'pi AGENTS.md should stay protocol-only'
+  $r = Invoke-Installer $copy @('pi', $piProfile)
+  Assert-True ($r.ExitCode -eq 0) "pi second install exited $($r.ExitCode): $($r.Output)"
+  Assert-OccurrenceCount $piAppend '<!-- Managed by the Tenacior installer. Edit protocol/AGENTS.local.md instead. -->' 1 'second run duplicated the header'
+  Assert-OccurrenceCount $piAppend 'unique pi profile marker' 1 'second run duplicated the profile'
+  if ($script:Failed -eq $before) { Pass 'pi writes local profile to APPEND_SYSTEM.md' }
+
+  $before = $script:Failed
+  $piForeign = New-TestDir 'pi-foreign'
+  $piForeignAppend = Join-Path $piForeign 'APPEND_SYSTEM.md'
+  [System.IO.File]::WriteAllText($piForeignAppend, "my own system instructions`r`n")
+  $r = Invoke-Installer $copy @('pi', $piForeign)
+  Assert-True ($r.ExitCode -eq 0) "pi foreign APPEND_SYSTEM.md exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('already exists and is not managed by Tenacior')) 'pi foreign warning missing'
+  Assert-Contains $piForeignAppend 'my own system instructions' 'pi foreign content lost'
+  Assert-NotContains $piForeignAppend 'unique pi profile marker' 'pi foreign file got the local profile'
+  Assert-NotContains $piForeignAppend '<!-- Managed by the Tenacior installer.' 'pi foreign file got the managed header'
+  Assert-FileExists (Join-Path $piForeign 'AGENTS.md') 'pi foreign target AGENTS.md missing'
+  if ($script:Failed -eq $before) { Pass 'pi preserves foreign APPEND_SYSTEM.md' }
+
+  $before = $script:Failed
+  $piDir = New-TestDir 'pi-append-dir'
+  New-Item -ItemType Directory -Path (Join-Path $piDir 'APPEND_SYSTEM.md') -Force | Out-Null
+  $r = Invoke-Installer $copy @('pi', $piDir)
+  Assert-True ($r.ExitCode -eq 0) "pi APPEND_SYSTEM.md directory exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('is a directory; the local profile was not installed')) 'pi directory warning missing'
+  Assert-FileExists (Join-Path $piDir 'AGENTS.md') 'pi directory target AGENTS.md missing'
+  if ($script:Failed -eq $before) { Pass 'pi APPEND_SYSTEM.md directory warning' }
+
+  $before = $script:Failed
+  $piOverride = New-TestDir 'pi-override'
+  $piOverrideMd = Join-Path $piOverride 'AGENTS.override.md'
+  [System.IO.File]::WriteAllText($piOverrideMd, "my override`r`n")
+  $r = Invoke-Installer $copy @('pi', $piOverride)
+  Assert-True ($r.ExitCode -eq 0) "pi override exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('AGENTS.override.md exists; Pi reads it instead of AGENTS.md')) 'pi override warning missing'
+  Assert-Contains $piOverrideMd 'my override' 'pi override content lost'
+  Assert-FileExists (Join-Path $piOverride 'AGENTS.md') 'pi override target AGENTS.md missing'
+  if ($script:Failed -eq $before) { Pass 'pi AGENTS.override.md warning' }
+
+  $before = $script:Failed
+  $copyPiNoLocal = Copy-Repo 'repo-pi-nolocal'
+  $piNoLocal = New-TestDir 'pi-nolocal'
+  $piNoLocalAppend = Join-Path $piNoLocal 'APPEND_SYSTEM.md'
+  [System.IO.File]::WriteAllText($piNoLocalAppend, "keep me`r`n")
+  $expectedPiNoLocal = [System.IO.File]::ReadAllText($piNoLocalAppend)
+  $r = Invoke-Installer $copyPiNoLocal @('pi', $piNoLocal)
+  Assert-True ($r.ExitCode -eq 0) "pi missing-local install exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('not present in repo; any existing APPEND_SYSTEM.md at the target is left untouched')) 'pi missing-local message'
+  Assert-True ((Read-Text $piNoLocalAppend) -eq $expectedPiNoLocal) 'pi target APPEND_SYSTEM.md was modified'
+  Assert-FileExists (Join-Path $piNoLocal 'AGENTS.md') 'pi missing-local AGENTS.md missing'
+  Assert-True ((Read-Text (Join-Path $piNoLocal 'AGENTS.md')) -eq (Read-Text (Join-Path $copyPiNoLocal 'protocol\AGENTS.md'))) 'pi missing-local AGENTS.md mismatch'
+  if ($script:Failed -eq $before) { Pass 'pi missing local profile leaves APPEND_SYSTEM.md untouched' }
+
+  $before = $script:Failed
   $copyNoLocal = Copy-Repo 'repo-nolocal'
   foreach ($agent in @('devin', 'claude')) {
     $target = New-TestDir "nolocal-$agent"
@@ -244,7 +330,7 @@ try {
 
   $before = $script:Failed
   $copyPlain = Copy-Repo 'repo-plain'
-  foreach ($agent in @('devin', 'claude')) {
+  foreach ($agent in @('devin', 'claude', 'pi')) {
     $target = New-TestDir "prune-$agent"
     $skills = Join-Path $target 'skills'
     foreach ($name in @('rigiity', 'stale-skill', 'user-skill')) {
@@ -262,7 +348,7 @@ try {
   if ($script:Failed -eq $before) { Pass 'stale skill pruning keeps user skills' }
 
   $before = $script:Failed
-  foreach ($agent in @('devin', 'claude')) {
+  foreach ($agent in @('devin', 'claude', 'pi')) {
     $target = New-TestDir "migrate-$agent"
     $skills = Join-Path $target 'skills'
     $oldSkill = Join-Path $skills 'rigiity'
@@ -308,6 +394,34 @@ try {
     if ($null -eq $oldClaudeConfig) { Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue } else { $env:CLAUDE_CONFIG_DIR = $oldClaudeConfig }
   }
   if ($script:Failed -eq $before) { Pass 'default targets' }
+
+  $before = $script:Failed
+  $fakeUserProfilePi = New-TestDir 'default-pi-userprofile'
+  $fakePiAgentDir = New-TestDir 'default-pi-agent-dir'
+  $fakeUserProfilePiTilde = New-TestDir 'default-pi-userprofile-tilde'
+  $oldUserProfilePi = $env:USERPROFILE
+  $oldPiAgentDir = $env:PI_CODING_AGENT_DIR
+  try {
+    $env:USERPROFILE = $fakeUserProfilePi
+    Remove-Item Env:PI_CODING_AGENT_DIR -ErrorAction SilentlyContinue
+    $r = Invoke-Installer $copyPlain @('pi')
+    Assert-True ($r.ExitCode -eq 0) "pi default target exited $($r.ExitCode): $($r.Output)"
+    Assert-FileExists (Join-Path $fakeUserProfilePi '.pi\agent\AGENTS.md') 'pi default AGENTS.md missing'
+    $env:PI_CODING_AGENT_DIR = $fakePiAgentDir
+    $r = Invoke-Installer $copyPlain @('pi')
+    Assert-True ($r.ExitCode -eq 0) "pi env target exited $($r.ExitCode): $($r.Output)"
+    Assert-FileExists (Join-Path $fakePiAgentDir 'AGENTS.md') 'pi env target AGENTS.md missing'
+    $env:USERPROFILE = $fakeUserProfilePiTilde
+    $env:PI_CODING_AGENT_DIR = '~\pi-tilde'
+    $r = Invoke-Installer $copyPlain @('pi')
+    Assert-True ($r.ExitCode -eq 0) "pi tilde target exited $($r.ExitCode): $($r.Output)"
+    Assert-FileExists (Join-Path $fakeUserProfilePiTilde 'pi-tilde\AGENTS.md') 'pi tilde target AGENTS.md missing'
+    Assert-NoFile (Join-Path $fakeUserProfilePiTilde '.pi\agent\AGENTS.md') 'pi tilde target should not write default path'
+  } finally {
+    if ($null -eq $oldUserProfilePi) { Remove-Item Env:USERPROFILE -ErrorAction SilentlyContinue } else { $env:USERPROFILE = $oldUserProfilePi }
+    if ($null -eq $oldPiAgentDir) { Remove-Item Env:PI_CODING_AGENT_DIR -ErrorAction SilentlyContinue } else { $env:PI_CODING_AGENT_DIR = $oldPiAgentDir }
+  }
+  if ($script:Failed -eq $before) { Pass 'pi default targets' }
 
   $before = $script:Failed
   $aliasTarget = New-TestDir 'alias'
