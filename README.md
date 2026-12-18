@@ -68,17 +68,6 @@ install.bat devin
 
 Replace `devin` with `claude` or `pi` for those agents. The installer writes to the agent's global config directory; see [Agents](#agents) for the exact paths and [Trust and removal](#trust-and-removal) for what gets written.
 
-## Layout
-
-- `<skill>/SKILL.md` — one skill per directory, auto-detected by the installers.
-- `protocol/AGENTS.md` — the org-neutral Tenacior protocol config shared by every agent.
-- `protocol/AGENTS.local.md` — your local profile and personal rules; gitignored, copied to the selected agent's config automatically when present.
-- `protocol/AGENTS.local.example.md` — template for the local profile.
-- `install.sh` / `install.bat` — cross-platform installers (bash for Linux/macOS, batch for Windows), with per-agent options.
-- `tests/` — installer tests for bash and PowerShell.
-
-Supported agents: Devin, Claude Code, and Pi. Adding another agent is an installer adapter, not a separate copy of the protocols.
-
 ## Agents
 
 The installers take an agent name and an optional target root:
@@ -125,13 +114,6 @@ The public core in `protocol/AGENTS.md` stays org-neutral. Put the facts that ar
 
 The installer copies `protocol/AGENTS.local.md` when it exists. When it does not, an existing local profile at the target is left untouched. For Claude Code, the `CLAUDE.md` block imports `AGENTS.local.md`; if the file is absent, the missing import is ignored. For Pi, the local profile is written to `APPEND_SYSTEM.md` with a managed header; an existing user-authored `APPEND_SYSTEM.md` is left untouched with a warning.
 
-## Staying up to date
-
-1. `git pull` this repo.
-2. Run the installer for your agent: `./install.sh devin`, `./install.sh claude`, or `./install.sh pi` (or `install.bat devin` / `install.bat claude` / `install.bat pi` on Windows).
-
-The installer copies `protocol/AGENTS.md` into the agent's global config (`~/.config/devin/` for Devin, `~/.claude/` or `$CLAUDE_CONFIG_DIR` for Claude Code, `~/.pi/agent/` or `$PI_CODING_AGENT_DIR` for Pi), copies `protocol/AGENTS.local.md` when present (for Pi, writes it to `APPEND_SYSTEM.md`), and mirrors every skill into the agent's skills directory. For Claude Code it also manages the `CLAUDE.md` import block. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. A target directory can be passed as the second argument for testing or non-default setups.
-
 ## Trust and removal
 
 The installers are small shell and batch scripts that copy files from this repository into your agent's config. They run from your local clone, make no network requests, and collect no telemetry. They do not install hooks, start background processes, or touch shell profiles and system settings.
@@ -145,14 +127,12 @@ To remove Tenacior:
 3. For Claude Code, remove the block from `<!-- tenacior:start -->` through `<!-- tenacior:end -->` in `CLAUDE.md`. Delete the file if that block was its only content.
 4. Delete the skill directories listed in `skills/.tenacior-managed`, then delete the manifest file. Keep any skills you installed yourself.
 
-## Testing
+## Staying up to date
 
-Installer tests run locally on Linux/macOS and in CI on Windows:
+1. `git pull` this repo.
+2. Run the installer for your agent: `./install.sh devin`, `./install.sh claude`, or `./install.sh pi` (or `install.bat devin` / `install.bat claude` / `install.bat pi` on Windows).
 
-- Linux/macOS: `./tests/run.sh`
-- Windows: `pwsh -NoProfile -File tests/install-windows.ps1`
-
-The `windows-tests` GitHub Actions workflow runs the Windows tests on `windows-latest`. Linux tests run locally.
+The installer copies `protocol/AGENTS.md` into the agent's global config (`~/.config/devin/` for Devin, `~/.claude/` or `$CLAUDE_CONFIG_DIR` for Claude Code, `~/.pi/agent/` or `$PI_CODING_AGENT_DIR` for Pi), copies `protocol/AGENTS.local.md` when present (for Pi, writes it to `APPEND_SYSTEM.md`), and mirrors every skill into the agent's skills directory. For Claude Code it also manages the `CLAUDE.md` import block. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. A target directory can be passed as the second argument for testing or non-default setups.
 
 ## Keeping agent attention
 
@@ -167,6 +147,26 @@ Review that edit carefully; trace logic; find faulty logic; look for edge cases;
 ```
 
 This is a manual check, not a skill, and that is deliberate. A skill only runs when the agent decides to invoke it; a pasted interrupt puts the review in front of the model at the moment it matters. Use it after a large edit, after a long stretch without a review, or when the change is math-heavy or edge-case-heavy.
+
+## Layout
+
+- `<skill>/SKILL.md` — one skill per directory, auto-detected by the installers.
+- `protocol/AGENTS.md` — the org-neutral Tenacior protocol config shared by every agent.
+- `protocol/AGENTS.local.md` — your local profile and personal rules; gitignored, copied to the selected agent's config automatically when present.
+- `protocol/AGENTS.local.example.md` — template for the local profile.
+- `install.sh` / `install.bat` — cross-platform installers (bash for Linux/macOS, batch for Windows), with per-agent options.
+- `tests/` — installer tests for bash and PowerShell.
+
+Supported agents: Devin, Claude Code, and Pi. Adding another agent is an installer adapter, not a separate copy of the protocols.
+
+## Testing
+
+Installer tests run locally on Linux/macOS and in CI on Windows:
+
+- Linux/macOS: `./tests/run.sh`
+- Windows: `pwsh -NoProfile -File tests/install-windows.ps1`
+
+The `windows-tests` GitHub Actions workflow runs the Windows tests on `windows-latest`. Linux tests run locally.
 
 ## Conventions
 
