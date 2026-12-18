@@ -54,4 +54,5 @@ Protocol compliance (CI setup, licensing, commit signing, dependency policy) is 
 ## Next in the chain
 
 - Findings? Fixes are new code: `clean-code` applies, and `debugging` when the finding needs a root cause. The fix gets re-reviewed.
+- Restructuring needed? Invoke `refactor` when the change is behavior-preserving.
 - Clean? The post-edit trio is complete; `commits` when the work is ready to record.

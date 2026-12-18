@@ -6,7 +6,7 @@ Protocols from the `tenacior` skill and any skill it references are mandatory: f
 Mandatory workflow, in order:
 1. `structure` before making changes. Run the mandatory situational evaluation.
 2. `steps` after `structure`; wait for the decision before implementing changes. Run the mandatory situational evaluation.
-3. Implement. Invoke `clean-code` before the first source file edit or write. After every single file edit/write call, run `review`, `correctness`, and `behavior` on that change to catch issues early rather than at the end of a task, unless already called, but still do what they say regardless. When writing or about to write tests, follow `writing-tests`, then scan with `rotten-tests` and `mutation-checks`, repeating until the tests meet the standard. Run the mandatory situational evaluation.
+3. Implement. Invoke `clean-code` before the first source file edit or write; when refactoring, invoke `refactor` as well. After every single file edit/write call, run `review`, `correctness`, and `behavior` on that change to catch issues early rather than at the end of a task, unless already called, but still do what they say regardless. When writing or about to write tests, follow `writing-tests`, then scan with `rotten-tests` and `mutation-checks`, repeating until the tests meet the standard. Run the mandatory situational evaluation.
 4. Close with a completion report, scaled to the change:
    - Definition of done: each item from the agreed plan's bar, with its verdict.
    - Todos: all completed. Deferring any item requires the user's approval before the task closes; approved deferrals are named here with the reason.
@@ -50,6 +50,7 @@ Interruptions: the user may stop a task mid-flight to give guidance, additional 
 
 Mandatory situational invocations, per the `tenacior` skill's index. Every entry is a required check: when its situation applies, invoking the skill is compulsory:
 - `clean-code` when writing or refactoring code.
+- `refactor` when restructuring code or directories without changing behavior.
 - `error-ux` when designing or improving error messages.
 - `debugging` when an issue is pointed out or occurs.
 - `optimization` when making something faster, smaller, or more efficient, or when performance is a stated requirement.

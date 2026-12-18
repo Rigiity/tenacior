@@ -17,6 +17,7 @@ Invoke the matching skill when its situation comes up:
 |---|---|
 | Planning a task before writing code | `steps` |
 | Need a map of the project: files, call chains, toolchain | `structure` |
+| Refactoring code or reorganizing directories without changing behavior | `refactor` |
 | Reviewing a diff or commit for bugs | `review` |
 | Verifying a task you just finished was done correctly | `correctness` |
 | Reporting whether a change altered behavior | `behavior` |

@@ -54,3 +54,4 @@ Never commit without the user's explicit go-ahead. When the work looks ready, pr
 ## Next in the chain
 
 - The completion report accompanying the work carries a behavior report per `behavior` and a correctness report per `correctness`.
+- Refactor mixed with a behavior change? Split it and invoke `refactor` for the behavior-preserving part.
