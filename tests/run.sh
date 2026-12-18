@@ -8,6 +8,7 @@ FAKE_HOME="$TMP_ROOT/home"
 mkdir -p "$FAKE_HOME"
 unset CLAUDE_CONFIG_DIR || true
 unset PI_CODING_AGENT_DIR || true
+unset HERMES_HOME || true
 cd "$TMP_ROOT"
 
 fail() {
@@ -83,6 +84,7 @@ grep -qF "Usage: install.sh" <<< "$LAST_OUTPUT" || fail "help missing usage"
 grep -qF "devin" <<< "$LAST_OUTPUT" || fail "help missing devin"
 grep -qF "claude" <<< "$LAST_OUTPUT" || fail "help missing claude"
 grep -qF "Pi coding agent" <<< "$LAST_OUTPUT" || fail "help missing pi"
+grep -qF "Hermes Agent" <<< "$LAST_OUTPUT" || fail "help missing hermes"
 pass "help"
 
 run_install "$REPO_ROOT"
@@ -277,6 +279,190 @@ assert_file "$pi_nolocal/AGENTS.md"
 cmp -s "$copy_pi_nolocal/protocol/AGENTS.md" "$pi_nolocal/AGENTS.md" || fail "pi missing-local AGENTS.md mismatch"
 pass "pi missing local profile leaves APPEND_SYSTEM.md untouched"
 
+copy="$TMP_ROOT/repo-hermes"
+make_repo_copy "$copy"
+hermes="$TMP_ROOT/hermes"
+mkdir -p "$hermes"
+printf '# My identity\n\nStay calm.\n' > "$hermes/SOUL.md"
+run_install "$copy" hermes "$hermes"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes install exited $LAST_STATUS: $LAST_OUTPUT"
+grep -qF "agent:  Hermes" <<< "$LAST_OUTPUT" || fail "hermes banner missing"
+assert_no_file "$hermes/AGENTS.md"
+assert_no_file "$hermes/AGENTS.local.md"
+assert_contains "$hermes/SOUL.md" "# My identity"
+assert_contains "$hermes/SOUL.md" "Stay calm."
+assert_contains "$hermes/SOUL.md" "<!-- tenacior:start -->"
+assert_contains "$hermes/SOUL.md" "<!-- tenacior:end -->"
+assert_contains "$hermes/SOUL.md" "Mandatory workflow, in order:"
+assert_not_contains "$hermes/SOUL.md" "<!-- tenacior:local:start -->"
+assert_line_count "$hermes/SOUL.md" "<!-- tenacior:start -->" 1
+identity_line="$(grep -nF '# My identity' "$hermes/SOUL.md" | cut -d: -f1)"
+block_line="$(grep -nF '<!-- tenacior:start -->' "$hermes/SOUL.md" | cut -d: -f1)"
+[ "$identity_line" -lt "$block_line" ] || fail "hermes protocol block was not appended after existing content"
+assert_file "$hermes/skills/tenacior/SKILL.md"
+assert_file "$hermes/skills/.tenacior-managed"
+assert_no_file "$hermes/CLAUDE.md"
+grep -qF "SOUL.md  Tenacior protocol block added" <<< "$LAST_OUTPUT" || fail "hermes protocol block message missing"
+grep -qF "not present in repo; any existing local profile block in SOUL.md is left untouched" <<< "$LAST_OUTPUT" || fail "hermes missing-local message missing"
+pass "hermes fresh install"
+
+copy="$TMP_ROOT/repo-hermes-profile"
+make_repo_copy "$copy"
+add_local_profile "$copy" "unique hermes profile marker"
+hermes_profile="$TMP_ROOT/hermes-profile"
+mkdir -p "$hermes_profile"
+printf '# My identity\n' > "$hermes_profile/SOUL.md"
+run_install "$copy" hermes "$hermes_profile"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes profile install exited $LAST_STATUS: $LAST_OUTPUT"
+assert_file "$hermes_profile/SOUL.md"
+assert_contains "$hermes_profile/SOUL.md" "unique hermes profile marker"
+assert_contains "$hermes_profile/SOUL.md" "<!-- tenacior:local:start -->"
+assert_contains "$hermes_profile/SOUL.md" "<!-- tenacior:local:end -->"
+assert_line_count "$hermes_profile/SOUL.md" "unique hermes profile marker" 1
+assert_no_file "$hermes_profile/AGENTS.local.md"
+grep -qF "SOUL.md  local profile block added" <<< "$LAST_OUTPUT" || fail "hermes local profile block message missing"
+pass "hermes writes local profile to SOUL.md"
+
+hermes_existing="$TMP_ROOT/hermes-existing"
+mkdir -p "$hermes_existing"
+printf '# My identity\n\nStay calm.\n' > "$hermes_existing/SOUL.md"
+run_install "$copy" hermes "$hermes_existing"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes existing install exited $LAST_STATUS: $LAST_OUTPUT"
+printf '\n# After block\nkeep after\n' >> "$hermes_existing/SOUL.md"
+run_install "$copy" hermes "$hermes_existing"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes second install exited $LAST_STATUS: $LAST_OUTPUT"
+assert_line_count "$hermes_existing/SOUL.md" "<!-- tenacior:start -->" 1
+assert_line_count "$hermes_existing/SOUL.md" "<!-- tenacior:end -->" 1
+assert_line_count "$hermes_existing/SOUL.md" "<!-- tenacior:local:start -->" 1
+assert_line_count "$hermes_existing/SOUL.md" "<!-- tenacior:local:end -->" 1
+assert_line_count "$hermes_existing/SOUL.md" "unique hermes profile marker" 1
+assert_line_count "$hermes_existing/SOUL.md" "Mandatory workflow, in order:" 1
+assert_contains "$hermes_existing/SOUL.md" "# My identity"
+assert_contains "$hermes_existing/SOUL.md" "keep after"
+local_end_line="$(grep -nF '<!-- tenacior:local:end -->' "$hermes_existing/SOUL.md" | cut -d: -f1)"
+after_line="$(grep -nF 'keep after' "$hermes_existing/SOUL.md" | cut -d: -f1)"
+[ "$local_end_line" -lt "$after_line" ] || fail "hermes block was not replaced in place"
+grep -qF "SOUL.md  Tenacior protocol block updated" <<< "$LAST_OUTPUT" || fail "hermes update message missing"
+grep -qF "SOUL.md  local profile block updated" <<< "$LAST_OUTPUT" || fail "hermes local update message missing"
+pass "hermes preserves existing SOUL.md and updates blocks in place"
+
+copy_hermes_nolocal="$TMP_ROOT/repo-hermes-nolocal"
+make_repo_copy "$copy_hermes_nolocal"
+hermes_nolocal="$TMP_ROOT/hermes-nolocal"
+mkdir -p "$hermes_nolocal"
+printf '# My identity\n' > "$hermes_nolocal/SOUL.md"
+run_install "$copy" hermes "$hermes_nolocal"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes nolocal seed exited $LAST_STATUS: $LAST_OUTPUT"
+run_install "$copy_hermes_nolocal" hermes "$hermes_nolocal"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes nolocal install exited $LAST_STATUS: $LAST_OUTPUT"
+grep -qF "not present in repo; any existing local profile block in SOUL.md is left untouched" <<< "$LAST_OUTPUT" || fail "hermes nolocal message missing"
+assert_contains "$hermes_nolocal/SOUL.md" "unique hermes profile marker"
+assert_line_count "$hermes_nolocal/SOUL.md" "<!-- tenacior:local:start -->" 1
+assert_line_count "$hermes_nolocal/SOUL.md" "<!-- tenacior:start -->" 1
+pass "hermes missing local profile leaves existing local block untouched"
+
+hermes_missing="$TMP_ROOT/hermes-missing"
+mkdir -p "$hermes_missing"
+run_install "$copy_hermes_nolocal" hermes "$hermes_missing"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes missing SOUL exited $LAST_STATUS: $LAST_OUTPUT"
+grep -qF "SOUL.md not found; Hermes seeds SOUL.md on first run" <<< "$LAST_OUTPUT" || fail "hermes missing SOUL warning missing"
+assert_no_file "$hermes_missing/SOUL.md"
+assert_file "$hermes_missing/skills/tenacior/SKILL.md"
+pass "hermes missing SOUL.md warns and skips protocol"
+
+hermes_empty="$TMP_ROOT/hermes-empty"
+mkdir -p "$hermes_empty"
+: > "$hermes_empty/SOUL.md"
+run_install "$copy_hermes_nolocal" hermes "$hermes_empty"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes empty SOUL exited $LAST_STATUS: $LAST_OUTPUT"
+grep -qF "is empty; Hermes falls back to its default identity" <<< "$LAST_OUTPUT" || fail "hermes empty SOUL warning missing"
+[ ! -s "$hermes_empty/SOUL.md" ] || fail "hermes empty SOUL.md was modified"
+assert_file "$hermes_empty/skills/tenacior/SKILL.md"
+printf '  \n\t\n' > "$hermes_empty/SOUL.md"
+cp "$hermes_empty/SOUL.md" "$TMP_ROOT/hermes-whitespace-expected"
+run_install "$copy_hermes_nolocal" hermes "$hermes_empty"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes whitespace SOUL exited $LAST_STATUS: $LAST_OUTPUT"
+grep -qF "is empty; Hermes falls back to its default identity" <<< "$LAST_OUTPUT" || fail "hermes whitespace SOUL warning missing"
+cmp -s "$TMP_ROOT/hermes-whitespace-expected" "$hermes_empty/SOUL.md" || fail "hermes whitespace SOUL.md was modified"
+pass "hermes empty SOUL.md warns and skips protocol"
+
+hermes_dir="$TMP_ROOT/hermes-soul-dir"
+mkdir -p "$hermes_dir/SOUL.md"
+run_install "$copy_hermes_nolocal" hermes "$hermes_dir"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes SOUL directory exited $LAST_STATUS: $LAST_OUTPUT"
+grep -qF "is a directory; Hermes expects a file there" <<< "$LAST_OUTPUT" || fail "hermes SOUL directory warning missing"
+assert_file "$hermes_dir/skills/tenacior/SKILL.md"
+pass "hermes SOUL.md directory warning"
+
+hermes_orphan="$TMP_ROOT/hermes-orphan"
+mkdir -p "$hermes_orphan"
+printf '<!-- tenacior:start -->\n' > "$hermes_orphan/SOUL.md"
+run_install "$copy_hermes_nolocal" hermes "$hermes_orphan"
+[ "$LAST_STATUS" -ne 0 ] || fail "hermes orphan start marker should fail"
+grep -qF "Tenacior protocol start marker but no end marker" <<< "$LAST_OUTPUT" || fail "hermes orphan start error missing"
+assert_not_contains "$hermes_orphan/SOUL.md" "Mandatory workflow, in order:"
+printf '<!-- tenacior:end -->\n' > "$hermes_orphan/SOUL.md"
+run_install "$copy_hermes_nolocal" hermes "$hermes_orphan"
+[ "$LAST_STATUS" -ne 0 ] || fail "hermes orphan end marker should fail"
+grep -qF "Tenacior protocol end marker but no start marker" <<< "$LAST_OUTPUT" || fail "hermes orphan end error missing"
+printf '<!-- tenacior:end -->\n<!-- tenacior:start -->\n' > "$hermes_orphan/SOUL.md"
+run_install "$copy_hermes_nolocal" hermes "$hermes_orphan"
+[ "$LAST_STATUS" -ne 0 ] || fail "hermes end-before-start should fail"
+grep -qF "end marker before the start marker" <<< "$LAST_OUTPUT" || fail "hermes end-before-start error missing"
+printf '# Identity\n<!-- tenacior:local:start -->\n' > "$hermes_orphan/SOUL.md"
+run_install "$copy" hermes "$hermes_orphan"
+[ "$LAST_STATUS" -ne 0 ] || fail "hermes local orphan marker should fail"
+grep -qF "Tenacior local profile start marker but no end marker" <<< "$LAST_OUTPUT" || fail "hermes local orphan error missing"
+printf '# Identity\nfoo <!-- tenacior:start --> bar\nbaz <!-- tenacior:end --> qux\n' > "$hermes_orphan/SOUL.md"
+run_install "$copy_hermes_nolocal" hermes "$hermes_orphan"
+[ "$LAST_STATUS" -ne 0 ] || fail "hermes inline markers should fail"
+grep -qF "markers are on their own lines" <<< "$LAST_OUTPUT" || fail "hermes inline marker error missing"
+printf '<!-- tenacior:start -->\nold content\n<!-- tenacior:end --> trailing\nkeep tail\n' > "$hermes_orphan/SOUL.md"
+run_install "$copy_hermes_nolocal" hermes "$hermes_orphan"
+[ "$LAST_STATUS" -ne 0 ] || fail "hermes trailing end marker should fail"
+grep -qF "markers are on their own lines" <<< "$LAST_OUTPUT" || fail "hermes trailing end marker error missing"
+assert_contains "$hermes_orphan/SOUL.md" "old content"
+assert_contains "$hermes_orphan/SOUL.md" "keep tail"
+pass "hermes marker errors"
+
+if [ "$(id -u)" -ne 0 ]; then
+  hermes_ro="$TMP_ROOT/hermes-readonly"
+  mkdir -p "$hermes_ro"
+  printf '# My identity\n' > "$hermes_ro/SOUL.md"
+  chmod 444 "$hermes_ro/SOUL.md"
+  run_install "$copy_hermes_nolocal" hermes "$hermes_ro"
+  chmod 644 "$hermes_ro/SOUL.md"
+  [ "$LAST_STATUS" -ne 0 ] || fail "hermes read-only SOUL.md should fail"
+  grep -qF "could not write" <<< "$LAST_OUTPUT" || fail "hermes read-only error missing"
+  assert_not_contains "$hermes_ro/SOUL.md" "<!-- tenacior:start -->"
+  pass "hermes read-only SOUL.md error"
+fi
+
+hermes_crlf="$TMP_ROOT/hermes-crlf"
+mkdir -p "$hermes_crlf"
+printf '# My identity\n' > "$hermes_crlf/SOUL.md"
+run_install "$copy_hermes_nolocal" hermes "$hermes_crlf"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes crlf seed exited $LAST_STATUS: $LAST_OUTPUT"
+awk '{printf "%s\r\n", $0}' "$hermes_crlf/SOUL.md" > "$hermes_crlf/SOUL.crlf"
+mv "$hermes_crlf/SOUL.crlf" "$hermes_crlf/SOUL.md"
+printf '# After\r\n' >> "$hermes_crlf/SOUL.md"
+run_install "$copy_hermes_nolocal" hermes "$hermes_crlf"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes crlf update exited $LAST_STATUS: $LAST_OUTPUT"
+assert_line_count "$hermes_crlf/SOUL.md" "<!-- tenacior:start -->" 1
+assert_line_count "$hermes_crlf/SOUL.md" "<!-- tenacior:end -->" 1
+assert_contains "$hermes_crlf/SOUL.md" "# After"
+assert_contains "$hermes_crlf/SOUL.md" "Mandatory workflow, in order:"
+pass "hermes updates CRLF SOUL.md blocks"
+
+hermes_space="$TMP_ROOT/hermes with space"
+mkdir -p "$hermes_space"
+printf '# My identity\n' > "$hermes_space/SOUL.md"
+run_install "$copy_hermes_nolocal" hermes "$hermes_space"
+[ "$LAST_STATUS" -eq 0 ] || fail "hermes space path exited $LAST_STATUS: $LAST_OUTPUT"
+assert_contains "$hermes_space/SOUL.md" "<!-- tenacior:start -->"
+assert_file "$hermes_space/skills/tenacior/SKILL.md"
+pass "hermes target path with spaces"
+
 copy_nolocal="$TMP_ROOT/repo-nolocal"
 make_repo_copy "$copy_nolocal"
 for agent in devin claude; do
@@ -293,7 +479,7 @@ pass "missing local profile leaves target untouched"
 
 copy_plain="$TMP_ROOT/repo-plain"
 make_repo_copy "$copy_plain"
-for agent in devin claude pi; do
+for agent in devin claude pi hermes; do
   target="$TMP_ROOT/prune-$agent"
   mkdir -p "$target/skills/rigiity" "$target/skills/stale-skill" "$target/skills/user-skill"
   touch "$target/skills/rigiity/SKILL.md" "$target/skills/stale-skill/SKILL.md" "$target/skills/user-skill/SKILL.md"
@@ -306,7 +492,7 @@ for agent in devin claude pi; do
 done
 pass "stale skill pruning keeps user skills"
 
-for agent in devin claude pi; do
+for agent in devin claude pi hermes; do
   target="$TMP_ROOT/migrate-$agent"
   mkdir -p "$target/skills/rigiity"
   touch "$target/skills/rigiity/SKILL.md"
@@ -373,6 +559,42 @@ set -e
 [ "$status" -eq 0 ] || fail "pi tilde target exited $status: $out"
 assert_file "$pi_tilde_home/pi-tilde/AGENTS.md"
 assert_no_file "$pi_tilde_home/.pi/agent/AGENTS.md"
+
+hermes_home="$TMP_ROOT/hermes-default-home"
+mkdir -p "$hermes_home/.hermes"
+printf '# My identity\n' > "$hermes_home/.hermes/SOUL.md"
+set +e
+out="$(HOME="$hermes_home" env -u HERMES_HOME "$copy_plain/install.sh" hermes 2>&1)"
+status=$?
+set -e
+[ "$status" -eq 0 ] || fail "hermes default target exited $status: $out"
+assert_contains "$hermes_home/.hermes/SOUL.md" "<!-- tenacior:start -->"
+assert_file "$hermes_home/.hermes/skills/tenacior/SKILL.md"
+
+hermes_env="$TMP_ROOT/hermes-env-target"
+hermes_other_home="$TMP_ROOT/hermes-other-home"
+mkdir -p "$hermes_env" "$hermes_other_home"
+printf '# My identity\n' > "$hermes_env/SOUL.md"
+set +e
+out="$(HOME="$hermes_other_home" HERMES_HOME="$hermes_env" "$copy_plain/install.sh" hermes 2>&1)"
+status=$?
+set -e
+[ "$status" -eq 0 ] || fail "hermes env target exited $status: $out"
+assert_contains "$hermes_env/SOUL.md" "<!-- tenacior:start -->"
+assert_file "$hermes_env/skills/tenacior/SKILL.md"
+assert_no_file "$hermes_other_home/.hermes/SOUL.md"
+
+hermes_tilde_home="$TMP_ROOT/hermes-tilde-home"
+mkdir -p "$hermes_tilde_home/hermes-tilde"
+printf '# My identity\n' > "$hermes_tilde_home/hermes-tilde/SOUL.md"
+set +e
+out="$(HOME="$hermes_tilde_home" HERMES_HOME="~/hermes-tilde" "$copy_plain/install.sh" hermes 2>&1)"
+status=$?
+set -e
+[ "$status" -eq 0 ] || fail "hermes tilde target exited $status: $out"
+assert_contains "$hermes_tilde_home/hermes-tilde/SOUL.md" "<!-- tenacior:start -->"
+assert_file "$hermes_tilde_home/hermes-tilde/skills/tenacior/SKILL.md"
+assert_no_file "$hermes_tilde_home/.hermes/SOUL.md"
 pass "default targets"
 
 alias_target="$TMP_ROOT/alias"

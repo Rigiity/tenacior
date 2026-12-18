@@ -66,7 +66,7 @@ cd tenacior
 install.bat devin
 ```
 
-Replace `devin` with `claude` or `pi` for those agents. The installer writes to the agent's global config directory; see [Agents](#agents) for the exact paths and [Trust and removal](#trust-and-removal) for what gets written.
+Replace `devin` with `claude`, `pi`, or `hermes` for those agents. The installer writes to the agent's global config directory; see [Agents](#agents) for the exact paths and [Trust and removal](#trust-and-removal) for what gets written.
 
 ## Agents
 
@@ -76,6 +76,7 @@ The installers take an agent name and an optional target root:
 ./install.sh devin
 ./install.sh claude
 ./install.sh pi
+./install.sh hermes
 ```
 
 - **Devin:** reads `AGENTS.md` and `AGENTS.local.md` directly from `~/.config/devin/` (`%APPDATA%\devin\` on Windows) and global skills from `~/.config/devin/skills/`.
@@ -91,16 +92,19 @@ The installers take an agent name and an optional target root:
 Imports work anywhere in `CLAUDE.md`, so the block is appended when the file already exists and existing content is kept. Global skills go in `~/.claude/skills/`.
 
 - **Pi:** reads `AGENTS.md` from `~/.pi/agent/` (`%USERPROFILE%\.pi\agent\` on Windows) or `$PI_CODING_AGENT_DIR`, and global skills from `~/.pi/agent/skills/`. The installer writes the shared `AGENTS.md` and puts the local profile in `APPEND_SYSTEM.md`, since Pi does not read `AGENTS.local.md` natively. If `APPEND_SYSTEM.md` already exists without the installer's managed header, it is left untouched with a warning. If `AGENTS.override.md` exists in the agent directory, Pi uses it instead of `AGENTS.md`, and the installer warns. A trusted project `.pi/APPEND_SYSTEM.md` takes precedence over the agent-directory file.
+- **Hermes:** reads global identity from `~/.hermes/SOUL.md` (`%LOCALAPPDATA%\hermes\SOUL.md` on Windows) or `$HERMES_HOME/SOUL.md`, and global skills from `~/.hermes/skills/` (or `$HERMES_HOME/skills/`). Hermes has no global `AGENTS.md`; the installer manages a protocol block (`<!-- tenacior:start -->` through `<!-- tenacior:end -->`) and a local profile block (`<!-- tenacior:local:start -->` through `<!-- tenacior:local:end -->`) in `SOUL.md`, preserving existing content. If `SOUL.md` is missing or empty, the installer warns and skips the protocol; start Hermes once to seed a missing `SOUL.md`, or add identity text to an empty one, then rerun the installer. Hermes truncates `SOUL.md` at `context_file_max_chars` (default floor 20,000 characters), so keep your own `SOUL.md` concise or raise that setting. Hermes's skill index shows the first 60 characters of each description by default; raise `skills.index_desc_limit` in `$HERMES_HOME/config.yaml` if you want the full Tenacior descriptions. Project-specific instructions still belong in project `AGENTS.md`, which Hermes reads natively.
 
-`claude` and `claude-code` are both accepted for Claude Code, and `pi` for Pi. A target root can be passed as the second argument for testing or non-default setups.
+`claude` and `claude-code` are both accepted for Claude Code, and `pi` for Pi. Hermes profiles use their own home directory; set `HERMES_HOME` or pass the profile directory as the target root. A target root can be passed as the second argument for testing or non-default setups.
 
 ## Other agents
 
-Devin, Claude Code, and Pi have installers. Any agent that reads `AGENTS.md` and Agent Skills (`SKILL.md`) files can use the protocol manually:
+Devin, Claude Code, Pi, and Hermes have installers. Any agent that reads `AGENTS.md` and Agent Skills (`SKILL.md`) files can use the protocol manually:
 
 1. Copy `protocol/AGENTS.md` into the agent's global instructions. If the agent only reads project-level instructions, place it at the project root instead.
 2. If you use a local profile, copy `protocol/AGENTS.local.md` where the agent can read it, or append it to the global instructions when the agent has no separate import mechanism.
 3. Copy each skill directory (every top-level directory containing `SKILL.md`) into the agent's skills directory.
+
+For Hermes specifically, project-level `AGENTS.md` is native; for a global manual install, add the protocol to `$HERMES_HOME/SOUL.md` and the skills to `$HERMES_HOME/skills/`.
 
 Adding first-class support for another agent is an installer adapter, not a separate copy of the protocols.
 
@@ -110,35 +114,36 @@ The public core in `protocol/AGENTS.md` stays org-neutral. Put the facts that ar
 
 1. Copy `protocol/AGENTS.local.example.md` to `protocol/AGENTS.local.md`.
 2. Fill in the organization profile (name, mission, website, source material, designated release signers, key custody, commit signing method, supported systems, units preference, license policy) and any personal rules.
-3. Run the installer for your agent (`./install.sh devin`, `./install.sh claude`, or `./install.sh pi`).
+3. Run the installer for your agent (`./install.sh devin`, `./install.sh claude`, `./install.sh pi`, or `./install.sh hermes`).
 
-The installer copies `protocol/AGENTS.local.md` when it exists. When it does not, an existing local profile at the target is left untouched. For Claude Code, the `CLAUDE.md` block imports `AGENTS.local.md`; if the file is absent, the missing import is ignored. For Pi, the local profile is written to `APPEND_SYSTEM.md` with a managed header; an existing user-authored `APPEND_SYSTEM.md` is left untouched with a warning.
+The installer copies `protocol/AGENTS.local.md` when it exists. When it does not, an existing local profile at the target is left untouched. For Claude Code, the `CLAUDE.md` block imports `AGENTS.local.md`; if the file is absent, the missing import is ignored. For Pi, the local profile is written to `APPEND_SYSTEM.md` with a managed header; an existing user-authored `APPEND_SYSTEM.md` is left untouched with a warning. For Hermes, the local profile is written into a marked block in `SOUL.md`; when the file is absent, an existing local profile block is left untouched.
 
 ## Trust and removal
 
-The installers are small shell and batch scripts that copy files from this repository into your agent's config. They run from your local clone, make no network requests, and collect no telemetry. They do not install hooks, start background processes, or touch shell profiles and system settings.
+The installers are small shell and batch scripts, with a PowerShell helper on Windows for the Hermes `SOUL.md` blocks. They write into your agent's config from this repository. They run from your local clone, make no network requests, and collect no telemetry. They do not install hooks, start background processes, or touch shell profiles and system settings.
 
-They write `AGENTS.md`, the local profile when present (`AGENTS.local.md`, or `APPEND_SYSTEM.md` for Pi), the skill directories, and `skills/.tenacior-managed`, a manifest listing the skills Tenacior manages. For Claude Code, they create `CLAUDE.md` or append a marked import block to it. Existing skill directories that match a Tenacior skill are replaced; stale entries listed in the manifest are pruned. Other skill directories are left alone. For Pi, an existing `APPEND_SYSTEM.md` is left untouched with a warning unless it starts with the Tenacior managed header. The installer scripts are MIT licensed in `LICENSE-CODE`, and the tests in `tests/` cover the paths they write.
+For Devin, Claude Code, and Pi they write `AGENTS.md`; they also write the local profile when present (`AGENTS.local.md`, or `APPEND_SYSTEM.md` for Pi), the skill directories, and `skills/.tenacior-managed`, a manifest listing the skills Tenacior manages. For Claude Code, they create `CLAUDE.md` or append a marked import block to it. For Hermes, they write the protocol and local profile into marked blocks in `SOUL.md` and do not create `AGENTS.md` or `AGENTS.local.md`. Existing skill directories that match a Tenacior skill are replaced; stale entries listed in the manifest are pruned. Other skill directories are left alone. For Pi, an existing `APPEND_SYSTEM.md` is left untouched with a warning unless it starts with the Tenacior managed header. The installer scripts, including the PowerShell helper, are MIT licensed in `LICENSE-CODE`, and the tests in `tests/` cover the paths they write.
 
 To remove Tenacior:
 
-1. Delete `AGENTS.md` from the agent's config directory.
+1. Delete `AGENTS.md` from the agent's config directory, if it exists.
 2. Delete `AGENTS.local.md` if the installer wrote it. For Pi, delete `APPEND_SYSTEM.md` only if its first line is the Tenacior managed header; otherwise remove the Tenacior content from it manually.
 3. For Claude Code, remove the block from `<!-- tenacior:start -->` through `<!-- tenacior:end -->` in `CLAUDE.md`. Delete the file if that block was its only content.
-4. Delete the skill directories listed in `skills/.tenacior-managed`, then delete the manifest file. Keep any skills you installed yourself.
+4. For Hermes, remove the protocol block (`<!-- tenacior:start -->` through `<!-- tenacior:end -->`) and the local profile block (`<!-- tenacior:local:start -->` through `<!-- tenacior:local:end -->`) from `SOUL.md`. Keep the rest of the file, and delete `SOUL.md` only if those blocks were its only content.
+5. Delete the skill directories listed in `skills/.tenacior-managed`, then delete the manifest file. Keep any skills you installed yourself.
 
 ## Staying up to date
 
 1. `git pull` this repo.
-2. Run the installer for your agent: `./install.sh devin`, `./install.sh claude`, or `./install.sh pi` (or `install.bat devin` / `install.bat claude` / `install.bat pi` on Windows).
+2. Run the installer for your agent: `./install.sh devin`, `./install.sh claude`, `./install.sh pi`, or `./install.sh hermes` (or `install.bat devin` / `install.bat claude` / `install.bat pi` / `install.bat hermes` on Windows).
 
-The installer copies `protocol/AGENTS.md` into the agent's global config (`~/.config/devin/` for Devin, `~/.claude/` or `$CLAUDE_CONFIG_DIR` for Claude Code, `~/.pi/agent/` or `$PI_CODING_AGENT_DIR` for Pi), copies `protocol/AGENTS.local.md` when present (for Pi, writes it to `APPEND_SYSTEM.md`), and mirrors every skill into the agent's skills directory. For Claude Code it also manages the `CLAUDE.md` import block. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. A target directory can be passed as the second argument for testing or non-default setups.
+The installer copies `protocol/AGENTS.md` into the agent's global config (`~/.config/devin/` for Devin, `~/.claude/` or `$CLAUDE_CONFIG_DIR` for Claude Code, `~/.pi/agent/` or `$PI_CODING_AGENT_DIR` for Pi, `~/.hermes/` or `$HERMES_HOME` for Hermes), copies `protocol/AGENTS.local.md` when present (for Pi, writes it to `APPEND_SYSTEM.md`; for Hermes, includes it in the marked block in `SOUL.md`), and mirrors every skill into the agent's skills directory. For Claude Code it also manages the `CLAUDE.md` import block; for Hermes it updates the marked blocks in `SOUL.md`. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. A target directory can be passed as the second argument for testing or non-default setups.
 
 ## Keeping agent attention
 
 Tenacior is designed to be attended rather than used as an autonomous driver: its performance depends on prompt interrupts and the user's intuition.
 
-At the start of a task, it helps to end the prompt with `Follow protocol strictly.` rather than trusting the agent to reach for `AGENTS.md` and the protocol on its own. The effect depends on the model, but it costs one sentence and keeps attention on the workflow.
+At the start of a task, it helps to end the prompt with `Follow protocol strictly.` rather than trusting the agent to reach for the protocol on its own. The effect depends on the model, but it costs one sentence and keeps attention on the workflow.
 
 Long sessions and large edits make it easy for an agent to skim its own work. When that happens, paste this into the agent's chat as an interrupt:
 

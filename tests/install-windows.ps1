@@ -65,6 +65,7 @@ function Copy-Repo {
   )
   $dest = New-TestDir $Name
   Copy-Item -LiteralPath (Join-Path $RepoRoot 'install.bat') -Destination (Join-Path $dest 'install.bat')
+  Copy-Item -LiteralPath (Join-Path $RepoRoot 'install-hermes.ps1') -Destination (Join-Path $dest 'install-hermes.ps1')
   Copy-Item -LiteralPath (Join-Path $RepoRoot 'protocol') -Destination (Join-Path $dest 'protocol') -Recurse
   $local = Join-Path $dest 'protocol\AGENTS.local.md'
   if (Test-Path -LiteralPath $local) { Remove-Item -LiteralPath $local -Force }
@@ -106,6 +107,7 @@ try {
   Assert-True ($r.Output.Contains('devin')) 'help missing devin'
   Assert-True ($r.Output.Contains('claude')) 'help missing claude'
   Assert-True ($r.Output.Contains('Pi coding agent')) 'help missing pi'
+  Assert-True ($r.Output.Contains('Hermes Agent')) 'help missing hermes'
   if ($script:Failed -eq $before) { Pass 'help' }
 
   $before = $script:Failed
@@ -315,6 +317,194 @@ try {
   if ($script:Failed -eq $before) { Pass 'pi missing local profile leaves APPEND_SYSTEM.md untouched' }
 
   $before = $script:Failed
+  $copy = Copy-Repo 'repo-hermes'
+  $hermes = New-TestDir 'hermes'
+  $hermesSoul = Join-Path $hermes 'SOUL.md'
+  [System.IO.File]::WriteAllText($hermesSoul, "# My identity`r`n`r`nStay calm.`r`n")
+  $r = Invoke-Installer $copy @('hermes', $hermes)
+  Assert-True ($r.ExitCode -eq 0) "hermes install exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('agent:  Hermes')) 'hermes banner missing'
+  Assert-NoFile (Join-Path $hermes 'AGENTS.md') 'hermes AGENTS.md should be absent'
+  Assert-NoFile (Join-Path $hermes 'AGENTS.local.md') 'hermes AGENTS.local.md should be absent'
+  Assert-Contains $hermesSoul '# My identity' 'hermes existing SOUL content lost'
+  Assert-Contains $hermesSoul 'Stay calm.' 'hermes existing SOUL content lost'
+  Assert-Contains $hermesSoul '<!-- tenacior:start -->' 'hermes protocol start marker missing'
+  Assert-Contains $hermesSoul '<!-- tenacior:end -->' 'hermes protocol end marker missing'
+  Assert-Contains $hermesSoul 'Mandatory workflow, in order:' 'hermes protocol text missing'
+  Assert-NotContains $hermesSoul '<!-- tenacior:local:start -->' 'hermes local block should be absent'
+  Assert-OccurrenceCount $hermesSoul '<!-- tenacior:start -->' 1 'hermes start marker count wrong'
+  $soulContent = Read-Text $hermesSoul
+  Assert-True ($soulContent.IndexOf('# My identity') -lt $soulContent.IndexOf('<!-- tenacior:start -->')) 'hermes protocol block was not appended after existing content'
+  Assert-FileExists (Join-Path $hermes 'skills\tenacior\SKILL.md') 'hermes tenacior skill missing'
+  Assert-FileExists (Join-Path $hermes 'skills\.tenacior-managed') 'hermes manifest missing'
+  Assert-NoFile (Join-Path $hermes 'CLAUDE.md') 'hermes target should not get CLAUDE.md'
+  Assert-True ($r.Output.Contains('SOUL.md  Tenacior protocol block added')) 'hermes protocol block message missing'
+  Assert-True ($r.Output.Contains('not present in repo; any existing local profile block in SOUL.md is left untouched')) 'hermes missing-local message missing'
+  if ($script:Failed -eq $before) { Pass 'hermes fresh install' }
+
+  $before = $script:Failed
+  $copy = Copy-Repo 'repo-hermes-profile' -WithLocalProfile -ProfileText 'unique hermes profile marker'
+  $hermesProfile = New-TestDir 'hermes-profile'
+  $hermesProfileSoul = Join-Path $hermesProfile 'SOUL.md'
+  [System.IO.File]::WriteAllText($hermesProfileSoul, "# My identity`r`n")
+  $r = Invoke-Installer $copy @('hermes', $hermesProfile)
+  Assert-True ($r.ExitCode -eq 0) "hermes profile install exited $($r.ExitCode): $($r.Output)"
+  Assert-FileExists $hermesProfileSoul 'hermes profile SOUL.md missing'
+  Assert-Contains $hermesProfileSoul 'unique hermes profile marker' 'hermes local profile marker missing'
+  Assert-Contains $hermesProfileSoul '<!-- tenacior:local:start -->' 'hermes local profile start marker missing'
+  Assert-Contains $hermesProfileSoul '<!-- tenacior:local:end -->' 'hermes local profile end marker missing'
+  Assert-OccurrenceCount $hermesProfileSoul 'unique hermes profile marker' 1 'hermes local profile marker count wrong'
+  Assert-NoFile (Join-Path $hermesProfile 'AGENTS.local.md') 'hermes AGENTS.local.md should be absent'
+  Assert-True ($r.Output.Contains('SOUL.md  local profile block added')) 'hermes local profile block message missing'
+  if ($script:Failed -eq $before) { Pass 'hermes writes local profile to SOUL.md' }
+
+  $before = $script:Failed
+  $hermesExisting = New-TestDir 'hermes-existing'
+  $hermesExistingSoul = Join-Path $hermesExisting 'SOUL.md'
+  [System.IO.File]::WriteAllText($hermesExistingSoul, "# My identity`r`n`r`nStay calm.`r`n")
+  $r = Invoke-Installer $copy @('hermes', $hermesExisting)
+  Assert-True ($r.ExitCode -eq 0) "hermes existing install exited $($r.ExitCode): $($r.Output)"
+  [System.IO.File]::AppendAllText($hermesExistingSoul, "`r`n# After block`r`nkeep after`r`n")
+  $r = Invoke-Installer $copy @('hermes', $hermesExisting)
+  Assert-True ($r.ExitCode -eq 0) "hermes second install exited $($r.ExitCode): $($r.Output)"
+  Assert-OccurrenceCount $hermesExistingSoul '<!-- tenacior:start -->' 1 'hermes start marker duplicated'
+  Assert-OccurrenceCount $hermesExistingSoul '<!-- tenacior:end -->' 1 'hermes end marker duplicated'
+  Assert-OccurrenceCount $hermesExistingSoul '<!-- tenacior:local:start -->' 1 'hermes local start marker duplicated'
+  Assert-OccurrenceCount $hermesExistingSoul '<!-- tenacior:local:end -->' 1 'hermes local end marker duplicated'
+  Assert-OccurrenceCount $hermesExistingSoul 'unique hermes profile marker' 1 'hermes local profile duplicated'
+  Assert-OccurrenceCount $hermesExistingSoul 'Mandatory workflow, in order:' 1 'hermes protocol text duplicated'
+  Assert-Contains $hermesExistingSoul '# My identity' 'hermes second run lost existing content'
+  Assert-Contains $hermesExistingSoul 'keep after' 'hermes second run lost after content'
+  $content = Read-Text $hermesExistingSoul
+  Assert-True ($content.IndexOf('<!-- tenacior:local:end -->') -lt $content.IndexOf('keep after')) 'hermes block was not replaced in place'
+  Assert-True ($r.Output.Contains('SOUL.md  Tenacior protocol block updated')) 'hermes update message missing'
+  Assert-True ($r.Output.Contains('SOUL.md  local profile block updated')) 'hermes local update message missing'
+  if ($script:Failed -eq $before) { Pass 'hermes preserves existing SOUL.md and updates blocks in place' }
+
+  $before = $script:Failed
+  $copyHermesNoLocal = Copy-Repo 'repo-hermes-nolocal'
+  $hermesNoLocal = New-TestDir 'hermes-nolocal'
+  $hermesNoLocalSoul = Join-Path $hermesNoLocal 'SOUL.md'
+  [System.IO.File]::WriteAllText($hermesNoLocalSoul, "# My identity`r`n")
+  $r = Invoke-Installer $copy @('hermes', $hermesNoLocal)
+  Assert-True ($r.ExitCode -eq 0) "hermes nolocal seed exited $($r.ExitCode): $($r.Output)"
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesNoLocal)
+  Assert-True ($r.ExitCode -eq 0) "hermes nolocal install exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('not present in repo; any existing local profile block in SOUL.md is left untouched')) 'hermes nolocal message missing'
+  Assert-Contains $hermesNoLocalSoul 'unique hermes profile marker' 'hermes nolocal local profile lost'
+  Assert-OccurrenceCount $hermesNoLocalSoul '<!-- tenacior:local:start -->' 1 'hermes nolocal local marker count wrong'
+  Assert-OccurrenceCount $hermesNoLocalSoul '<!-- tenacior:start -->' 1 'hermes nolocal protocol marker count wrong'
+  if ($script:Failed -eq $before) { Pass 'hermes missing local profile leaves existing local block untouched' }
+
+  $before = $script:Failed
+  $hermesMissing = New-TestDir 'hermes-missing'
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesMissing)
+  Assert-True ($r.ExitCode -eq 0) "hermes missing SOUL exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('not found; Hermes seeds SOUL.md on first run')) 'hermes missing SOUL warning missing'
+  Assert-NoFile (Join-Path $hermesMissing 'SOUL.md') 'hermes missing SOUL should not be created'
+  Assert-FileExists (Join-Path $hermesMissing 'skills\tenacior\SKILL.md') 'hermes missing SOUL skills missing'
+  if ($script:Failed -eq $before) { Pass 'hermes missing SOUL.md warns and skips protocol' }
+
+  $before = $script:Failed
+  $hermesEmpty = New-TestDir 'hermes-empty'
+  $hermesEmptySoul = Join-Path $hermesEmpty 'SOUL.md'
+  [System.IO.File]::WriteAllText($hermesEmptySoul, '')
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesEmpty)
+  Assert-True ($r.ExitCode -eq 0) "hermes empty SOUL exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('is empty; Hermes falls back to its default identity')) 'hermes empty SOUL warning missing'
+  Assert-True ((Read-Text $hermesEmptySoul).Length -eq 0) 'hermes empty SOUL.md was modified'
+  Assert-FileExists (Join-Path $hermesEmpty 'skills\tenacior\SKILL.md') 'hermes empty SOUL skills missing'
+  [System.IO.File]::WriteAllText($hermesEmptySoul, "  `r`n`t`r`n")
+  $expectedWhitespace = [System.IO.File]::ReadAllText($hermesEmptySoul)
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesEmpty)
+  Assert-True ($r.ExitCode -eq 0) "hermes whitespace SOUL exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('is empty; Hermes falls back to its default identity')) 'hermes whitespace SOUL warning missing'
+  Assert-True ((Read-Text $hermesEmptySoul) -eq $expectedWhitespace) 'hermes whitespace SOUL.md was modified'
+  if ($script:Failed -eq $before) { Pass 'hermes empty SOUL.md warns and skips protocol' }
+
+  $before = $script:Failed
+  $hermesDir = New-TestDir 'hermes-soul-dir'
+  New-Item -ItemType Directory -Path (Join-Path $hermesDir 'SOUL.md') -Force | Out-Null
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesDir)
+  Assert-True ($r.ExitCode -eq 0) "hermes SOUL directory exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('is a directory; Hermes expects a file there')) 'hermes SOUL directory warning missing'
+  Assert-FileExists (Join-Path $hermesDir 'skills\tenacior\SKILL.md') 'hermes SOUL directory skills missing'
+  if ($script:Failed -eq $before) { Pass 'hermes SOUL.md directory warning' }
+
+  $before = $script:Failed
+  $hermesOrphan = New-TestDir 'hermes-orphan'
+  $hermesOrphanSoul = Join-Path $hermesOrphan 'SOUL.md'
+  [System.IO.File]::WriteAllText($hermesOrphanSoul, "<!-- tenacior:start -->`r`n")
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesOrphan)
+  Assert-True ($r.ExitCode -ne 0) 'hermes orphan start marker should fail'
+  Assert-True ($r.Output.Contains('Tenacior protocol start marker but no end marker')) 'hermes orphan start error missing'
+  Assert-NotContains $hermesOrphanSoul 'Mandatory workflow, in order:' 'hermes orphan start wrote protocol'
+  [System.IO.File]::WriteAllText($hermesOrphanSoul, "<!-- tenacior:end -->`r`n")
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesOrphan)
+  Assert-True ($r.ExitCode -ne 0) 'hermes orphan end marker should fail'
+  Assert-True ($r.Output.Contains('Tenacior protocol end marker but no start marker')) 'hermes orphan end error missing'
+  [System.IO.File]::WriteAllText($hermesOrphanSoul, "<!-- tenacior:end -->`r`n<!-- tenacior:start -->`r`n")
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesOrphan)
+  Assert-True ($r.ExitCode -ne 0) 'hermes end-before-start should fail'
+  Assert-True ($r.Output.Contains('end marker before the start marker')) 'hermes end-before-start error missing'
+  [System.IO.File]::WriteAllText($hermesOrphanSoul, "# Identity`r`n<!-- tenacior:local:start -->`r`n")
+  $r = Invoke-Installer $copy @('hermes', $hermesOrphan)
+  Assert-True ($r.ExitCode -ne 0) 'hermes local orphan marker should fail'
+  Assert-True ($r.Output.Contains('Tenacior local profile start marker but no end marker')) 'hermes local orphan error missing'
+  [System.IO.File]::WriteAllText($hermesOrphanSoul, "# Identity`r`nfoo <!-- tenacior:start --> bar`r`nbaz <!-- tenacior:end --> qux`r`n")
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesOrphan)
+  Assert-True ($r.ExitCode -ne 0) 'hermes inline markers should fail'
+  Assert-True ($r.Output.Contains('not on its own line')) 'hermes inline marker error missing'
+  [System.IO.File]::WriteAllText($hermesOrphanSoul, "<!-- tenacior:start -->`r`nold content`r`n<!-- tenacior:end --> trailing`r`nkeep tail`r`n")
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesOrphan)
+  Assert-True ($r.ExitCode -ne 0) 'hermes trailing end marker should fail'
+  Assert-True ($r.Output.Contains('not on its own line')) 'hermes trailing end marker error missing'
+  Assert-Contains $hermesOrphanSoul 'old content' 'hermes trailing end marker lost content'
+  Assert-Contains $hermesOrphanSoul 'keep tail' 'hermes trailing end marker lost tail'
+  if ($script:Failed -eq $before) { Pass 'hermes marker errors' }
+
+  $before = $script:Failed
+  $hermesReadOnly = New-TestDir 'hermes-readonly'
+  $hermesReadOnlySoul = Join-Path $hermesReadOnly 'SOUL.md'
+  [System.IO.File]::WriteAllText($hermesReadOnlySoul, "# My identity`r`n")
+  Set-ItemProperty -LiteralPath $hermesReadOnlySoul -Name IsReadOnly -Value $true
+  try {
+    $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesReadOnly)
+    Assert-True ($r.ExitCode -ne 0) 'read-only SOUL.md should fail'
+    Assert-True ($r.Output.Contains('could not write')) 'read-only SOUL.md error missing'
+    Assert-NotContains $hermesReadOnlySoul '<!-- tenacior:start -->' 'read-only SOUL.md was modified'
+  } finally {
+    Set-ItemProperty -LiteralPath $hermesReadOnlySoul -Name IsReadOnly -Value $false
+  }
+  if ($script:Failed -eq $before) { Pass 'hermes read-only SOUL.md error' }
+
+  $before = $script:Failed
+  $hermesCrlf = New-TestDir 'hermes-crlf'
+  $hermesCrlfSoul = Join-Path $hermesCrlf 'SOUL.md'
+  [System.IO.File]::WriteAllText($hermesCrlfSoul, "# My identity`r`n")
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesCrlf)
+  Assert-True ($r.ExitCode -eq 0) "hermes crlf seed exited $($r.ExitCode): $($r.Output)"
+  [System.IO.File]::AppendAllText($hermesCrlfSoul, "# After`r`n")
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesCrlf)
+  Assert-True ($r.ExitCode -eq 0) "hermes crlf update exited $($r.ExitCode): $($r.Output)"
+  Assert-OccurrenceCount $hermesCrlfSoul '<!-- tenacior:start -->' 1 'hermes crlf start marker count wrong'
+  Assert-OccurrenceCount $hermesCrlfSoul '<!-- tenacior:end -->' 1 'hermes crlf end marker count wrong'
+  Assert-Contains $hermesCrlfSoul '# After' 'hermes crlf after content lost'
+  Assert-Contains $hermesCrlfSoul 'Mandatory workflow, in order:' 'hermes crlf protocol text missing'
+  if ($script:Failed -eq $before) { Pass 'hermes updates CRLF SOUL.md blocks' }
+
+  $before = $script:Failed
+  $hermesSpace = Join-Path $TempRoot 'hermes with space'
+  New-Item -ItemType Directory -Path $hermesSpace -Force | Out-Null
+  $hermesSpaceSoul = Join-Path $hermesSpace 'SOUL.md'
+  [System.IO.File]::WriteAllText($hermesSpaceSoul, "# My identity`r`n")
+  $r = Invoke-Installer $copyHermesNoLocal @('hermes', $hermesSpace)
+  Assert-True ($r.ExitCode -eq 0) "hermes space path exited $($r.ExitCode): $($r.Output)"
+  Assert-Contains $hermesSpaceSoul '<!-- tenacior:start -->' 'hermes space SOUL block missing'
+  Assert-FileExists (Join-Path $hermesSpace 'skills\tenacior\SKILL.md') 'hermes space skills missing'
+  if ($script:Failed -eq $before) { Pass 'hermes target path with spaces' }
+
+  $before = $script:Failed
   $copyNoLocal = Copy-Repo 'repo-nolocal'
   foreach ($agent in @('devin', 'claude')) {
     $target = New-TestDir "nolocal-$agent"
@@ -330,7 +520,7 @@ try {
 
   $before = $script:Failed
   $copyPlain = Copy-Repo 'repo-plain'
-  foreach ($agent in @('devin', 'claude', 'pi')) {
+  foreach ($agent in @('devin', 'claude', 'pi', 'hermes')) {
     $target = New-TestDir "prune-$agent"
     $skills = Join-Path $target 'skills'
     foreach ($name in @('rigiity', 'stale-skill', 'user-skill')) {
@@ -348,7 +538,7 @@ try {
   if ($script:Failed -eq $before) { Pass 'stale skill pruning keeps user skills' }
 
   $before = $script:Failed
-  foreach ($agent in @('devin', 'claude', 'pi')) {
+  foreach ($agent in @('devin', 'claude', 'pi', 'hermes')) {
     $target = New-TestDir "migrate-$agent"
     $skills = Join-Path $target 'skills'
     $oldSkill = Join-Path $skills 'rigiity'
@@ -422,6 +612,63 @@ try {
     if ($null -eq $oldPiAgentDir) { Remove-Item Env:PI_CODING_AGENT_DIR -ErrorAction SilentlyContinue } else { $env:PI_CODING_AGENT_DIR = $oldPiAgentDir }
   }
   if ($script:Failed -eq $before) { Pass 'pi default targets' }
+
+  $before = $script:Failed
+  $fakeHermesLocal = New-TestDir 'default-hermes-localappdata'
+  $fakeHermesLocalHome = Join-Path $fakeHermesLocal 'hermes'
+  New-Item -ItemType Directory -Path $fakeHermesLocalHome -Force | Out-Null
+  [System.IO.File]::WriteAllText((Join-Path $fakeHermesLocalHome 'SOUL.md'), "# My identity`r`n")
+  $fakeHermesUser = New-TestDir 'default-hermes-userprofile'
+  $oldHermesHome = $env:HERMES_HOME
+  $oldHermesLocal = $env:LOCALAPPDATA
+  $oldHermesUserProfile = $env:USERPROFILE
+  try {
+    $env:LOCALAPPDATA = $fakeHermesLocal
+    $env:USERPROFILE = $fakeHermesUser
+    Remove-Item Env:HERMES_HOME -ErrorAction SilentlyContinue
+    $r = Invoke-Installer $copyPlain @('hermes')
+    Assert-True ($r.ExitCode -eq 0) "hermes default target exited $($r.ExitCode): $($r.Output)"
+    Assert-Contains (Join-Path $fakeHermesLocalHome 'SOUL.md') '<!-- tenacior:start -->' 'hermes default SOUL block missing'
+    Assert-FileExists (Join-Path $fakeHermesLocalHome 'skills\tenacior\SKILL.md') 'hermes default skills missing'
+    Assert-NoFile (Join-Path $fakeHermesUser '.hermes\SOUL.md') 'hermes default should not use USERPROFILE when LOCALAPPDATA is set'
+
+    $hermesEnvTarget = New-TestDir 'default-hermes-env'
+    [System.IO.File]::WriteAllText((Join-Path $hermesEnvTarget 'SOUL.md'), "# My identity`r`n")
+    $env:HERMES_HOME = $hermesEnvTarget
+    $r = Invoke-Installer $copyPlain @('hermes')
+    Assert-True ($r.ExitCode -eq 0) "hermes env target exited $($r.ExitCode): $($r.Output)"
+    Assert-Contains (Join-Path $hermesEnvTarget 'SOUL.md') '<!-- tenacior:start -->' 'hermes env SOUL block missing'
+    Assert-FileExists (Join-Path $hermesEnvTarget 'skills\tenacior\SKILL.md') 'hermes env skills missing'
+
+    $hermesTildeUser = New-TestDir 'default-hermes-tilde'
+    $hermesTildeDir = Join-Path $hermesTildeUser 'hermes-tilde'
+    New-Item -ItemType Directory -Path $hermesTildeDir -Force | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $hermesTildeDir 'SOUL.md'), "# My identity`r`n")
+    $env:USERPROFILE = $hermesTildeUser
+    $env:HERMES_HOME = '~\hermes-tilde'
+    $r = Invoke-Installer $copyPlain @('hermes')
+    Assert-True ($r.ExitCode -eq 0) "hermes tilde target exited $($r.ExitCode): $($r.Output)"
+    Assert-Contains (Join-Path $hermesTildeDir 'SOUL.md') '<!-- tenacior:start -->' 'hermes tilde SOUL block missing'
+    Assert-FileExists (Join-Path $hermesTildeDir 'skills\tenacior\SKILL.md') 'hermes tilde skills missing'
+    Assert-NoFile (Join-Path $hermesTildeUser '.hermes\SOUL.md') 'hermes tilde should not write default path'
+
+    $hermesFallbackUser = New-TestDir 'default-hermes-fallback'
+    $hermesFallbackDir = Join-Path $hermesFallbackUser 'AppData\Local\hermes'
+    New-Item -ItemType Directory -Path $hermesFallbackDir -Force | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $hermesFallbackDir 'SOUL.md'), "# My identity`r`n")
+    $env:USERPROFILE = $hermesFallbackUser
+    Remove-Item Env:LOCALAPPDATA -ErrorAction SilentlyContinue
+    Remove-Item Env:HERMES_HOME -ErrorAction SilentlyContinue
+    $r = Invoke-Installer $copyPlain @('hermes')
+    Assert-True ($r.ExitCode -eq 0) "hermes fallback target exited $($r.ExitCode): $($r.Output)"
+    Assert-Contains (Join-Path $hermesFallbackDir 'SOUL.md') '<!-- tenacior:start -->' 'hermes fallback SOUL block missing'
+    Assert-FileExists (Join-Path $hermesFallbackDir 'skills\tenacior\SKILL.md') 'hermes fallback skills missing'
+  } finally {
+    if ($null -eq $oldHermesHome) { Remove-Item Env:HERMES_HOME -ErrorAction SilentlyContinue } else { $env:HERMES_HOME = $oldHermesHome }
+    if ($null -eq $oldHermesLocal) { Remove-Item Env:LOCALAPPDATA -ErrorAction SilentlyContinue } else { $env:LOCALAPPDATA = $oldHermesLocal }
+    if ($null -eq $oldHermesUserProfile) { Remove-Item Env:USERPROFILE -ErrorAction SilentlyContinue } else { $env:USERPROFILE = $oldHermesUserProfile }
+  }
+  if ($script:Failed -eq $before) { Pass 'hermes default targets' }
 
   $before = $script:Failed
   $aliasTarget = New-TestDir 'alias'

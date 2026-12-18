@@ -10,11 +10,20 @@ fi
 
 if [ "${BASH_SOURCE[0]}" != "$0" ]; then
   >&2 echo "error: install.sh must be executed, not sourced; sourcing would change your shell's options and could exit it"
-  >&2 echo "       run it as: ./install.sh <devin|claude|pi> [target-root]"
+  >&2 echo "       run it as: ./install.sh <devin|claude|pi|hermes> [target-root]"
   return 1
 fi
 
 set -euo pipefail
+
+HERMES_TMP_DIR=""
+cleanup_hermes_tmp() {
+  if [ -n "$HERMES_TMP_DIR" ]; then
+    rm -rf "${HERMES_TMP_DIR:?}" || true
+    HERMES_TMP_DIR=""
+  fi
+}
+trap cleanup_hermes_tmp EXIT
 
 die() {
   >&2 echo "error: $*"
@@ -39,6 +48,7 @@ Agents:
   devin    Devin CLI (~/.config/devin; Windows: %APPDATA%\devin)
   claude   Claude Code (~/.claude, or $CLAUDE_CONFIG_DIR; alias: claude-code)
   pi       Pi coding agent (~/.pi/agent, or $PI_CODING_AGENT_DIR; Windows: %USERPROFILE%\.pi\agent)
+  hermes   Hermes Agent (~/.hermes, or $HERMES_HOME; Windows: %LOCALAPPDATA%\hermes)
 
 Arguments:
   agent        Which agent to install for.
@@ -48,6 +58,7 @@ Examples:
   ./install.sh devin
   ./install.sh claude
   ./install.sh pi
+  ./install.sh hermes
   ./install.sh claude /tmp/claude-config
 EOF
 }
@@ -62,7 +73,7 @@ for arg in "$@"; do
 done
 
 if [ "$#" -eq 0 ]; then
-  >&2 echo "error: no agent specified; choose one of: devin, claude, pi"
+  >&2 echo "error: no agent specified; choose one of: devin, claude, pi, hermes"
   >&2 usage
   exit 1
 fi
@@ -73,19 +84,28 @@ case "$AGENT" in
     AGENT_LABEL="Devin"
     NEEDS_CLAUDE_SHIM=0
     PI_APPEND_PROFILE=0
+    HERMES_SOUL_BLOCK=0
     ;;
   claude|claude-code)
     AGENT_LABEL="Claude Code"
     NEEDS_CLAUDE_SHIM=1
     PI_APPEND_PROFILE=0
+    HERMES_SOUL_BLOCK=0
     ;;
   pi)
     AGENT_LABEL="Pi"
     NEEDS_CLAUDE_SHIM=0
     PI_APPEND_PROFILE=1
+    HERMES_SOUL_BLOCK=0
+    ;;
+  hermes)
+    AGENT_LABEL="Hermes"
+    NEEDS_CLAUDE_SHIM=0
+    PI_APPEND_PROFILE=0
+    HERMES_SOUL_BLOCK=1
     ;;
   *)
-    >&2 echo "error: unknown agent '$AGENT'; choose one of: devin, claude, pi"
+    >&2 echo "error: unknown agent '$AGENT'; choose one of: devin, claude, pi, hermes"
     >&2 usage
     exit 1
     ;;
@@ -133,6 +153,27 @@ default_target() {
         return 1
       fi
       ;;
+    hermes)
+      if [ -n "${HERMES_HOME:-}" ]; then
+        case "$HERMES_HOME" in
+          "~")
+            [ -n "${HOME:-}" ] || return 1
+            printf '%s\n' "$HOME"
+            ;;
+          "~/"*)
+            [ -n "${HOME:-}" ] || return 1
+            printf '%s\n' "$HOME/${HERMES_HOME:2}"
+            ;;
+          *)
+            printf '%s\n' "$HERMES_HOME"
+            ;;
+        esac
+      elif [ -n "${HOME:-}" ]; then
+        printf '%s\n' "$HOME/.hermes"
+      else
+        return 1
+      fi
+      ;;
   esac
 }
 
@@ -141,7 +182,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || die "could not reso
 if [ "$#" -eq 2 ]; then
   TARGET_ROOT="$2"
 else
-  TARGET_ROOT="$(default_target "$AGENT")" || die "cannot resolve the default target for $AGENT_LABEL; set HOME (and CLAUDE_CONFIG_DIR or PI_CODING_AGENT_DIR when applicable) or pass the target root as the second argument"
+  TARGET_ROOT="$(default_target "$AGENT")" || die "cannot resolve the default target for $AGENT_LABEL; set HOME (and CLAUDE_CONFIG_DIR, PI_CODING_AGENT_DIR, or HERMES_HOME when applicable) or pass the target root as the second argument"
 fi
 
 if [ -z "$TARGET_ROOT" ]; then
@@ -154,7 +195,7 @@ while [ "${TARGET_ROOT%/}" != "$TARGET_ROOT" ]; do
   TARGET_ROOT="${TARGET_ROOT%/}"
 done
 if [ -z "$TARGET_ROOT" ]; then
-  die "refusing to use the filesystem root as the target root; pass a real directory like ~/.config/devin, ~/.claude, or ~/.pi/agent"
+  die "refusing to use the filesystem root as the target root; pass a real directory like ~/.config/devin, ~/.claude, ~/.pi/agent, or ~/.hermes"
 fi
 
 PROTOCOL_DIR="$REPO_ROOT/protocol"
@@ -165,6 +206,9 @@ if [ ! -f "$AGENTS_SRC" ]; then
   die "source file not found: $AGENTS_SRC
        the repo must contain protocol/AGENTS.md; re-clone the repo or restore the file"
 fi
+if [ ! -r "$AGENTS_SRC" ]; then
+  die "could not read $AGENTS_SRC (check permissions)"
+fi
 
 echo "Tenacior protocols installer"
 echo "  agent:  $AGENT_LABEL"
@@ -174,8 +218,10 @@ echo
 
 mkdir -p "$TARGET_ROOT" || die "could not create target directory: $TARGET_ROOT (check permissions, or whether a file exists at that path)"
 
-cp "$AGENTS_SRC" "$TARGET_ROOT/AGENTS.md" || die "could not write $TARGET_ROOT/AGENTS.md (check permissions, or a read-only flag on the target file)"
-echo "  AGENTS.md  written ($(wc -c < "$TARGET_ROOT/AGENTS.md") bytes)"
+if [ "$HERMES_SOUL_BLOCK" -eq 0 ]; then
+  cp "$AGENTS_SRC" "$TARGET_ROOT/AGENTS.md" || die "could not write $TARGET_ROOT/AGENTS.md (check permissions, or a read-only flag on the target file)"
+  echo "  AGENTS.md  written ($(wc -c < "$TARGET_ROOT/AGENTS.md") bytes)"
+fi
 
 install_pi_local() {
   local append_md="$TARGET_ROOT/APPEND_SYSTEM.md"
@@ -220,7 +266,140 @@ warn_pi_override() {
   fi
 }
 
-if [ "$PI_APPEND_PROFILE" -eq 1 ]; then
+upsert_hermes_block() {
+  local input="$1"
+  local output="$2"
+  local start_marker="$3"
+  local end_marker="$4"
+  local source="$5"
+  local label="$6"
+  local display="$7"
+  local start_count end_count start_line end_line
+
+  if [ ! -r "$source" ]; then
+    die "could not read $source (check permissions)"
+  fi
+
+  start_count="$(grep -cF -- "$start_marker" "$input" || true)"
+  end_count="$(grep -cF -- "$end_marker" "$input" || true)"
+  if [ "$start_count" -gt 1 ] || [ "$end_count" -gt 1 ]; then
+    die "$display has multiple Tenacior $label markers; keep one block and re-run the installer"
+  fi
+  if [ "$start_count" -eq 1 ] && [ "$end_count" -eq 0 ]; then
+    die "$display has a Tenacior $label start marker but no end marker; fix or remove the block and re-run the installer"
+  fi
+  if [ "$end_count" -eq 1 ] && [ "$start_count" -eq 0 ]; then
+    die "$display has a Tenacior $label end marker but no start marker; fix or remove the block and re-run the installer"
+  fi
+
+  if [ "$start_count" -eq 1 ]; then
+    start_line="$(grep -nF -- "$start_marker" "$input" | head -n 1 | cut -d: -f1)"
+    end_line="$(grep -nF -- "$end_marker" "$input" | head -n 1 | cut -d: -f1)"
+    if [ "$end_line" -lt "$start_line" ]; then
+      die "$display has a Tenacior $label end marker before the start marker; fix or remove the block and re-run the installer"
+    fi
+    SOURCE_FILE="$source" awk -v start="$start_marker" -v end="$end_marker" '
+      function clean(line) { sub(/\r$/, "", line); return line }
+      function print_block(  line) {
+        print start
+        while ((getline line < ENVIRON["SOURCE_FILE"]) > 0) print line
+        close(ENVIRON["SOURCE_FILE"])
+        print end
+      }
+      {
+        line = $0
+        if (clean(line) == start && !replaced) {
+          print_block()
+          replaced = 1
+          skip = 1
+          next
+        }
+        if (skip) {
+          if (clean(line) == end) {
+            skip = 0
+            ended = 1
+          }
+          next
+        }
+        print line
+      }
+      END { if (!replaced || !ended) exit 1 }
+    ' "$input" > "$output" || die "could not prepare the updated $display (check that the Tenacior $label markers are on their own lines)"
+    HERMES_BLOCK_ACTION="updated"
+  else
+    {
+      cat "$input"
+      if [ -n "$(tail -c 1 "$input")" ]; then
+        printf '\n'
+      fi
+      printf '\n'
+      printf '%s\n' "$start_marker"
+      cat "$source"
+      printf '\n'
+      printf '%s\n' "$end_marker"
+    } > "$output" || die "could not prepare the updated $display"
+    HERMES_BLOCK_ACTION="added"
+  fi
+}
+
+install_hermes_soul() {
+  local soul_md="$TARGET_ROOT/SOUL.md"
+  local protocol_start="<!-- tenacior:start -->"
+  local protocol_end="<!-- tenacior:end -->"
+  local local_start="<!-- tenacior:local:start -->"
+  local local_end="<!-- tenacior:local:end -->"
+
+  if [ -d "$soul_md" ]; then
+    >&2 echo "warning: $soul_md is a directory; Hermes expects a file there, so the Tenacior protocol was not installed"
+    return 0
+  fi
+  if [ -e "$soul_md" ] && [ ! -f "$soul_md" ]; then
+    >&2 echo "warning: $soul_md exists but is not a regular file; the Tenacior protocol was not installed"
+    return 0
+  fi
+  if [ ! -f "$soul_md" ]; then
+    >&2 echo "warning: $soul_md not found; Hermes seeds SOUL.md on first run, so start Hermes once and re-run the installer to add the Tenacior protocol"
+    return 0
+  fi
+  if [ ! -r "$soul_md" ]; then
+    die "could not read $soul_md (check permissions)"
+  fi
+  if [ ! -s "$soul_md" ] || ! grep -q '[^[:space:]]' "$soul_md"; then
+    >&2 echo "warning: $soul_md is empty; Hermes falls back to its default identity. Add your identity text or delete the file and let Hermes seed it, then re-run the installer to add the Tenacior protocol"
+    return 0
+  fi
+
+  HERMES_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tenacior-hermes.XXXXXX")" || die "could not create a temporary directory for the Hermes SOUL.md update"
+  local work="$HERMES_TMP_DIR/SOUL.md"
+  local next="$HERMES_TMP_DIR/SOUL.next"
+  local protocol_action local_action=""
+  cp "$soul_md" "$work" || die "could not copy $soul_md into a temporary file"
+
+  upsert_hermes_block "$work" "$next" "$protocol_start" "$protocol_end" "$AGENTS_SRC" "protocol" "$soul_md"
+  protocol_action="$HERMES_BLOCK_ACTION"
+  mv "$next" "$work" || die "could not prepare the updated $soul_md"
+
+  if [ -f "$LOCAL_SRC" ]; then
+    if [ ! -r "$LOCAL_SRC" ]; then
+      die "could not read $LOCAL_SRC (check permissions)"
+    fi
+    upsert_hermes_block "$work" "$next" "$local_start" "$local_end" "$LOCAL_SRC" "local profile" "$soul_md"
+    local_action="$HERMES_BLOCK_ACTION"
+    mv "$next" "$work" || die "could not prepare the updated $soul_md"
+  fi
+
+  cat "$work" > "$soul_md" || die "could not write $soul_md (check permissions, or a read-only flag on the target file)"
+  echo "  SOUL.md  Tenacior protocol block $protocol_action"
+  if [ -n "$local_action" ]; then
+    echo "  SOUL.md  local profile block $local_action"
+  else
+    echo "  AGENTS.local.md  not present in repo; any existing local profile block in SOUL.md is left untouched"
+  fi
+}
+
+if [ "$HERMES_SOUL_BLOCK" -eq 1 ]; then
+  install_hermes_soul
+elif [ "$PI_APPEND_PROFILE" -eq 1 ]; then
   install_pi_local
   warn_pi_override
 elif [ -f "$LOCAL_SRC" ]; then

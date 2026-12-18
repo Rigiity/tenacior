@@ -6,12 +6,13 @@ Contributions are welcome: skill proposals, installer fixes, documentation corre
 
 - `<skill>/SKILL.md` — one skill per directory, auto-detected by the installers.
 - `protocol/AGENTS.md` — the org-neutral Tenacior protocol config shared by every agent.
-- `protocol/AGENTS.local.md` — your local profile and personal rules; gitignored, copied to the selected agent's config automatically when present.
+- `protocol/AGENTS.local.md` — your local profile and personal rules; gitignored, included in the selected agent's config automatically when present.
 - `protocol/AGENTS.local.example.md` — template for the local profile.
 - `install.sh` / `install.bat` — cross-platform installers (bash for Linux/macOS, batch for Windows), with per-agent options.
+- `install-hermes.ps1` — Windows PowerShell helper for the Hermes `SOUL.md` blocks.
 - `tests/` — installer tests for bash and PowerShell.
 
-Supported agents: Devin, Claude Code, and Pi. Adding another agent is an installer adapter, not a separate copy of the protocols.
+Supported agents: Devin, Claude Code, Pi, and Hermes. Adding another agent is an installer adapter, not a separate copy of the protocols.
 
 ## Testing
 

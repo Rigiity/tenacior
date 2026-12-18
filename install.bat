@@ -17,9 +17,9 @@ set "TARGET_ROOT=%~2"
 
 if not defined AGENT (
   if defined RAW_AGENT (
-    set "SAY=error: agent is empty; choose one of: devin, claude, pi"
+    set "SAY=error: agent is empty; choose one of: devin, claude, pi, hermes"
   ) else (
-    set "SAY=error: no agent specified; choose one of: devin, claude, pi"
+    set "SAY=error: no agent specified; choose one of: devin, claude, pi, hermes"
   )
   call :say_err
   call :usage
@@ -44,7 +44,8 @@ if /i "%AGENT%"=="devin" goto :agent_devin
 if /i "%AGENT%"=="claude" goto :agent_claude
 if /i "%AGENT%"=="claude-code" goto :agent_claude
 if /i "%AGENT%"=="pi" goto :agent_pi
-set "SAY=error: unknown agent '%AGENT%'; choose one of: devin, claude, pi"
+if /i "%AGENT%"=="hermes" goto :agent_hermes
+set "SAY=error: unknown agent '%AGENT%'; choose one of: devin, claude, pi, hermes"
 call :say_err
 call :usage
 exit /b 1
@@ -53,18 +54,28 @@ exit /b 1
 set "AGENT_LABEL=Devin"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=0"
+set "HERMES_SOUL_BLOCK=0"
 goto :agent_ready
 
 :agent_claude
 set "AGENT_LABEL=Claude Code"
 set "NEEDS_CLAUDE_SHIM=1"
 set "PI_APPEND_PROFILE=0"
+set "HERMES_SOUL_BLOCK=0"
 goto :agent_ready
 
 :agent_pi
 set "AGENT_LABEL=Pi"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=1"
+set "HERMES_SOUL_BLOCK=0"
+goto :agent_ready
+
+:agent_hermes
+set "AGENT_LABEL=Hermes"
+set "NEEDS_CLAUDE_SHIM=0"
+set "PI_APPEND_PROFILE=0"
+set "HERMES_SOUL_BLOCK=1"
 
 :agent_ready
 if defined TARGET_ROOT goto :target_ready
@@ -112,6 +123,7 @@ call :say
 echo.
 
 call :ensure_dir "%TARGET_ROOT%" || exit /b 1
+if "%HERMES_SOUL_BLOCK%"=="1" goto :hermes_protocol
 copy /Y "%AGENTS_SRC%" "%TARGET_ROOT%\AGENTS.md" >nul
 if errorlevel 1 (
   set "SAY=error: could not write %TARGET_ROOT%\AGENTS.md"
@@ -127,7 +139,12 @@ call :install_local || exit /b 1
 if "%NEEDS_CLAUDE_SHIM%"=="1" (
   call :install_claude_shim || exit /b 1
 )
+goto :skills_setup
 
+:hermes_protocol
+call :install_hermes_soul || exit /b 1
+
+:skills_setup
 set "TARGET_SKILLS=%TARGET_ROOT%\skills"
 set "MANIFEST=%TARGET_SKILLS%\.tenacior-managed"
 set "OLD_MANIFEST=%TARGET_SKILLS%\.rigiity-managed"
@@ -218,6 +235,7 @@ echo Agents:
 echo   devin    Devin CLI; default %%APPDATA%%\devin
 echo   claude   Claude Code; default %%USERPROFILE%%\.claude, or %%CLAUDE_CONFIG_DIR%% when set; alias claude-code
 echo   pi       Pi coding agent; default %%USERPROFILE%%\.pi\agent, or %%PI_CODING_AGENT_DIR%% when set
+echo   hermes   Hermes Agent; default %%LOCALAPPDATA%%\hermes, or %%HERMES_HOME%% when set
 echo.
 echo Arguments:
 echo   agent        Which agent to install for.
@@ -227,10 +245,12 @@ echo Examples:
 echo   install.bat devin
 echo   install.bat claude
 echo   install.bat pi
+echo   install.bat hermes
 echo   install.bat claude C:\Users\you\.claude
 exit /b 0
 
 :resolve_default_target
+if /i "%AGENT%"=="hermes" goto :resolve_hermes_target
 if /i "%AGENT%"=="pi" goto :resolve_pi_target
 if "%NEEDS_CLAUDE_SHIM%"=="1" goto :resolve_claude_target
 if not defined APPDATA (
@@ -269,6 +289,47 @@ if not defined USERPROFILE (
   exit /b 1
 )
 set "TARGET_ROOT=%USERPROFILE%\.pi\agent"
+exit /b 0
+
+:resolve_hermes_target
+if defined HERMES_HOME goto :resolve_hermes_env
+if defined LOCALAPPDATA goto :resolve_hermes_localappdata
+if defined USERPROFILE goto :resolve_hermes_userprofile
+set "SAY=error: neither HERMES_HOME, LOCALAPPDATA, nor USERPROFILE is set, so the default Hermes home cannot be resolved."
+call :say_err
+set "SAY=       Pass the target root as the second argument, e.g.: install.bat hermes C:\Users\you\.hermes"
+call :say_err
+exit /b 1
+
+:resolve_hermes_localappdata
+set "TARGET_ROOT=%LOCALAPPDATA%\hermes"
+exit /b 0
+
+:resolve_hermes_userprofile
+set "TARGET_ROOT=%USERPROFILE%\AppData\Local\hermes"
+exit /b 0
+
+:resolve_hermes_env
+set "HERMES_AGENT_DIR=%HERMES_HOME%"
+if not "%HERMES_HOME:~0,1%"=="~" goto :resolve_hermes_env_done
+if "%HERMES_HOME%"=="~" goto :resolve_hermes_tilde_check
+if "%HERMES_HOME:~1,1%"=="/" goto :resolve_hermes_tilde_check
+if "%HERMES_HOME:~1,1%"=="\" goto :resolve_hermes_tilde_check
+goto :resolve_hermes_env_done
+
+:resolve_hermes_tilde_check
+if defined USERPROFILE goto :resolve_hermes_tilde
+set "SAY=error: HERMES_HOME starts with '~' but USERPROFILE is not set, so the Hermes home cannot be resolved."
+call :say_err
+set "SAY=       Pass the target root as the second argument, e.g.: install.bat hermes C:\Users\you\.hermes"
+call :say_err
+exit /b 1
+
+:resolve_hermes_tilde
+set "HERMES_AGENT_DIR=%USERPROFILE%%HERMES_HOME:~1%"
+set "HERMES_AGENT_DIR=%HERMES_AGENT_DIR:/=\%"
+:resolve_hermes_env_done
+set "TARGET_ROOT=%HERMES_AGENT_DIR%"
 exit /b 0
 
 :resolve_claude_target
@@ -368,6 +429,36 @@ if exist "%TARGET_ROOT%\AGENTS.override.md" if not exist "%TARGET_ROOT%\AGENTS.o
   set "SAY=warning: %TARGET_ROOT%\AGENTS.override.md exists; Pi reads it instead of AGENTS.md in that directory"
   call :say_err
 )
+exit /b 0
+
+:install_hermes_soul
+if exist "%SCRIPT_DIR%install-hermes.ps1" goto :hermes_helper_found
+set "SAY=error: installer helper not found: %SCRIPT_DIR%install-hermes.ps1"
+call :say_err
+set "SAY=       Re-clone the repo or restore the file, then re-run the installer."
+call :say_err
+exit /b 1
+
+:hermes_helper_found
+where powershell.exe >nul 2>nul
+if not errorlevel 1 goto :hermes_powershell_found
+set "SAY=error: Windows PowerShell is required to manage the Hermes SOUL.md block, but powershell.exe was not found"
+call :say_err
+set "SAY=       Hermes on Windows requires PowerShell; install or enable it, then re-run the installer."
+call :say_err
+exit /b 1
+
+:hermes_powershell_found
+set "TENACIOR_SOUL_MD=%TARGET_ROOT%\SOUL.md"
+set "TENACIOR_AGENTS_SRC=%AGENTS_SRC%"
+set "TENACIOR_LOCAL_SRC=%SCRIPT_DIR%protocol\AGENTS.local.md"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%install-hermes.ps1"
+if not errorlevel 1 goto :hermes_soul_done
+set "SAY=error: could not install the Tenacior protocol into %TARGET_ROOT%\SOUL.md"
+call :say_err
+exit /b 1
+
+:hermes_soul_done
 exit /b 0
 
 :install_claude_shim
