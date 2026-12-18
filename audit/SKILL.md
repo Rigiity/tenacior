@@ -49,3 +49,4 @@ Never silently fix findings during the audit. Report them; remediation is a sepa
 ## Next in the chain
 
 - Report delivered? Remediation is a separate approved step: agreed tasks then run the normal workflow (`structure`, then `steps`).
+- Remediation is baseline setup? Invoke `project-setup` for the setup checklist.

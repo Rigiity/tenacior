@@ -51,6 +51,7 @@ Interruptions: the user may stop a task mid-flight to give guidance, additional 
 Mandatory situational invocations, per the `tenacior` skill's index. Every entry is a required check: when its situation applies, invoking the skill is compulsory:
 - `clean-code` when writing or refactoring code.
 - `refactor` when restructuring code or directories without changing behavior.
+- `project-setup` when starting a new project or setting up a repository baseline.
 - `error-ux` when designing or improving error messages.
 - `debugging` when an issue is pointed out or occurs.
 - `optimization` when making something faster, smaller, or more efficient, or when performance is a stated requirement.

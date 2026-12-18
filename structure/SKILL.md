@@ -32,6 +32,7 @@ Summarize the map as orientation for whoever reads next: directory shape in brie
 ## Next in the chain
 
 - Change planned? Invoke `steps` with the map as input.
+- Setting up a new project or baseline? Invoke `project-setup`.
 - Refactoring applicable? Invoke `refactor` with the map before restructuring code or directories.
 - Repo-wide compliance check requested? Invoke `audit`.
 - Question answered, nothing to change? Done; no chain.

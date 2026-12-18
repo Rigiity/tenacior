@@ -39,6 +39,7 @@ Once the plan is agreed:
 
 - Writing or refactoring code? Invoke `clean-code` before the first source edit.
 - Refactoring applicable? Invoke `refactor` as well; it carries the behavior-identity checks.
+- Setting up a new project or baseline? Invoke `project-setup` for the baseline checklist.
 - After every file edit, run `review`, `correctness`, and `behavior` on that change.
 - Writing tests? Invoke `writing-tests`, then scan with `rotten-tests` and `mutation-checks` until clean.
 - Considering a new dependency? Invoke `dependencies` before it lands.
