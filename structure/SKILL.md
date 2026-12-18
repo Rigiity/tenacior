@@ -20,7 +20,8 @@ You can't judge a change you can't see the edges of. Build the map first: what's
 ## The dependency map (when planning a change)
 
 - Trace call sites, call chains, and dependent code for everything in scope: who calls this, what it calls, what shares its state.
-- Find the conventions: how neighboring code does the thing you're about to do (error handling, naming, module layout). Matching them is the default unless there's a reason not to.
+- Find the conventions: how neighboring code does the thing you're about to do (error handling, naming, module layout). Follow the existing repo conventions unless asked otherwise. Matching them is the default.
+- If the existing conventions are sloppy or low-quality, follow them for the current task anyway and suggest improving the repo as a separate task, so the current change stays scoped and the baseline can improve deliberately.
 - Identify the build system and toolchain: how it's compiled, how it's tested, what the one-command verification gate is if one exists.
 - If no one-command verification gate exists (a single command that builds, lints, and tests everything), proposing one becomes part of the plan. The `audit` skill flags its absence as a gap; this is where the gap gets closed.
 
