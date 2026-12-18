@@ -65,7 +65,7 @@ function Copy-Repo {
   )
   $dest = New-TestDir $Name
   Copy-Item -LiteralPath (Join-Path $RepoRoot 'install.bat') -Destination (Join-Path $dest 'install.bat')
-  Copy-Item -LiteralPath (Join-Path $RepoRoot 'install-hermes.ps1') -Destination (Join-Path $dest 'install-hermes.ps1')
+  Copy-Item -LiteralPath (Join-Path $RepoRoot 'install-blocks.ps1') -Destination (Join-Path $dest 'install-blocks.ps1')
   Copy-Item -LiteralPath (Join-Path $RepoRoot 'protocol') -Destination (Join-Path $dest 'protocol') -Recurse
   $local = Join-Path $dest 'protocol\AGENTS.local.md'
   if (Test-Path -LiteralPath $local) { Remove-Item -LiteralPath $local -Force }
@@ -108,6 +108,7 @@ try {
   Assert-True ($r.Output.Contains('claude')) 'help missing claude'
   Assert-True ($r.Output.Contains('Pi coding agent')) 'help missing pi'
   Assert-True ($r.Output.Contains('Hermes Agent')) 'help missing hermes'
+  Assert-True ($r.Output.Contains('OpenCode')) 'help missing opencode'
   if ($script:Failed -eq $before) { Pass 'help' }
 
   $before = $script:Failed
@@ -505,6 +506,188 @@ try {
   if ($script:Failed -eq $before) { Pass 'hermes target path with spaces' }
 
   $before = $script:Failed
+  $copy = Copy-Repo 'repo-opencode'
+  $opencode = New-TestDir 'opencode'
+  $r = Invoke-Installer $copy @('opencode', $opencode)
+  Assert-True ($r.ExitCode -eq 0) "opencode install exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('agent:  OpenCode')) 'opencode banner missing'
+  Assert-True ($r.Output.Contains('AGENTS.md  Tenacior protocol block added')) 'opencode protocol block message missing'
+  Assert-True ($r.Output.Contains('not present in repo; any existing local profile block in AGENTS.md is left untouched')) 'opencode missing-local message missing'
+  $opencodeAgents = Join-Path $opencode 'AGENTS.md'
+  Assert-FileExists $opencodeAgents 'opencode AGENTS.md missing'
+  Assert-NoFile (Join-Path $opencode 'AGENTS.local.md') 'opencode AGENTS.local.md should be absent'
+  Assert-NoFile (Join-Path $opencode 'CLAUDE.md') 'opencode target should not get CLAUDE.md'
+  Assert-FileExists (Join-Path $opencode 'skills\tenacior\SKILL.md') 'opencode tenacior skill missing'
+  Assert-FileExists (Join-Path $opencode 'skills\.tenacior-managed') 'opencode manifest missing'
+  Assert-Contains $opencodeAgents '<!-- tenacior:start -->' 'opencode protocol start marker missing'
+  Assert-Contains $opencodeAgents '<!-- tenacior:end -->' 'opencode protocol end marker missing'
+  Assert-Contains $opencodeAgents 'Mandatory workflow, in order:' 'opencode protocol text missing'
+  Assert-NotContains $opencodeAgents '<!-- tenacior:local:start -->' 'opencode local block should be absent'
+  Assert-OccurrenceCount $opencodeAgents '<!-- tenacior:start -->' 1 'opencode start marker count wrong'
+  Assert-OccurrenceCount $opencodeAgents '<!-- tenacior:end -->' 1 'opencode end marker count wrong'
+  $opencodeAgentsContent = Read-Text $opencodeAgents
+  Assert-True ($null -ne $opencodeAgentsContent -and $opencodeAgentsContent.StartsWith('<!-- tenacior:start -->')) 'opencode AGENTS.md does not start with the protocol block'
+  if ($script:Failed -eq $before) { Pass 'opencode fresh install' }
+
+  $before = $script:Failed
+  $opencodeEmpty = New-TestDir 'opencode-empty'
+  $opencodeEmptyAgents = Join-Path $opencodeEmpty 'AGENTS.md'
+  [System.IO.File]::WriteAllText($opencodeEmptyAgents, '')
+  $r = Invoke-Installer $copy @('opencode', $opencodeEmpty)
+  Assert-True ($r.ExitCode -eq 0) "opencode empty AGENTS.md exited $($r.ExitCode): $($r.Output)"
+  $opencodeEmptyContent = Read-Text $opencodeEmptyAgents
+  Assert-True ($null -ne $opencodeEmptyContent -and $opencodeEmptyContent.StartsWith('<!-- tenacior:start -->')) 'opencode empty AGENTS.md does not start with the protocol block'
+  Assert-Contains $opencodeEmptyAgents 'Mandatory workflow, in order:' 'opencode empty AGENTS.md protocol text missing'
+  Assert-OccurrenceCount $opencodeEmptyAgents '<!-- tenacior:start -->' 1 'opencode empty start marker count wrong'
+  if ($script:Failed -eq $before) { Pass 'opencode writes blocks into empty AGENTS.md' }
+
+  $before = $script:Failed
+  $copy = Copy-Repo 'repo-opencode-profile' -WithLocalProfile -ProfileText 'unique opencode profile marker'
+  $opencodeProfile = New-TestDir 'opencode-profile'
+  $r = Invoke-Installer $copy @('opencode', $opencodeProfile)
+  Assert-True ($r.ExitCode -eq 0) "opencode profile install exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('AGENTS.md  local profile block added')) 'opencode local profile block message missing'
+  $opencodeProfileAgents = Join-Path $opencodeProfile 'AGENTS.md'
+  Assert-FileExists $opencodeProfileAgents 'opencode profile AGENTS.md missing'
+  Assert-NoFile (Join-Path $opencodeProfile 'AGENTS.local.md') 'opencode AGENTS.local.md should be absent'
+  Assert-Contains $opencodeProfileAgents 'unique opencode profile marker' 'opencode local profile marker missing'
+  Assert-Contains $opencodeProfileAgents '<!-- tenacior:local:start -->' 'opencode local profile start marker missing'
+  Assert-Contains $opencodeProfileAgents '<!-- tenacior:local:end -->' 'opencode local profile end marker missing'
+  Assert-OccurrenceCount $opencodeProfileAgents 'unique opencode profile marker' 1 'opencode local profile marker count wrong'
+  [System.IO.File]::WriteAllText((Join-Path $copy 'protocol\AGENTS.local.md'), "updated opencode profile marker`r`n")
+  $r = Invoke-Installer $copy @('opencode', $opencodeProfile)
+  Assert-True ($r.ExitCode -eq 0) "opencode profile update exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('AGENTS.md  local profile block updated')) 'opencode local profile update message missing'
+  Assert-Contains $opencodeProfileAgents 'updated opencode profile marker' 'opencode updated profile marker missing'
+  Assert-NotContains $opencodeProfileAgents 'unique opencode profile marker' 'opencode old profile marker remains'
+  Assert-OccurrenceCount $opencodeProfileAgents 'updated opencode profile marker' 1 'opencode updated profile marker count wrong'
+  Assert-OccurrenceCount $opencodeProfileAgents '<!-- tenacior:local:start -->' 1 'opencode local profile start marker duplicated'
+  if ($script:Failed -eq $before) { Pass 'opencode writes and updates local profile block in AGENTS.md' }
+
+  $before = $script:Failed
+  $opencodeExisting = New-TestDir 'opencode-existing'
+  $opencodeExistingAgents = Join-Path $opencodeExisting 'AGENTS.md'
+  [System.IO.File]::WriteAllText($opencodeExistingAgents, "# My rules`r`n`r`nStay calm.`r`n")
+  $r = Invoke-Installer $copy @('opencode', $opencodeExisting)
+  Assert-True ($r.ExitCode -eq 0) "opencode existing install exited $($r.ExitCode): $($r.Output)"
+  Assert-Contains $opencodeExistingAgents '# My rules' 'opencode existing content lost'
+  Assert-Contains $opencodeExistingAgents 'Stay calm.' 'opencode existing content lost'
+  Assert-Contains $opencodeExistingAgents 'updated opencode profile marker' 'opencode existing profile missing'
+  Assert-OccurrenceCount $opencodeExistingAgents '<!-- tenacior:start -->' 1 'opencode existing start marker count wrong'
+  $content = Read-Text $opencodeExistingAgents
+  Assert-True ($content.IndexOf('# My rules') -lt $content.IndexOf('<!-- tenacior:start -->')) 'opencode protocol block was not appended after existing content'
+  [System.IO.File]::AppendAllText($opencodeExistingAgents, "`r`n# After block`r`nkeep after`r`n")
+  $r = Invoke-Installer $copy @('opencode', $opencodeExisting)
+  Assert-True ($r.ExitCode -eq 0) "opencode second install exited $($r.ExitCode): $($r.Output)"
+  Assert-OccurrenceCount $opencodeExistingAgents '<!-- tenacior:start -->' 1 'opencode second run duplicated start marker'
+  Assert-OccurrenceCount $opencodeExistingAgents '<!-- tenacior:end -->' 1 'opencode second run duplicated end marker'
+  Assert-OccurrenceCount $opencodeExistingAgents '<!-- tenacior:local:start -->' 1 'opencode second run duplicated local start marker'
+  Assert-OccurrenceCount $opencodeExistingAgents '<!-- tenacior:local:end -->' 1 'opencode second run duplicated local end marker'
+  Assert-OccurrenceCount $opencodeExistingAgents 'updated opencode profile marker' 1 'opencode second run duplicated profile'
+  Assert-OccurrenceCount $opencodeExistingAgents 'Mandatory workflow, in order:' 1 'opencode second run duplicated protocol'
+  Assert-Contains $opencodeExistingAgents '# My rules' 'opencode second run lost existing content'
+  Assert-Contains $opencodeExistingAgents 'keep after' 'opencode second run lost after content'
+  $content = Read-Text $opencodeExistingAgents
+  Assert-True ($content.IndexOf('<!-- tenacior:local:end -->') -lt $content.IndexOf('keep after')) 'opencode block was not replaced in place'
+  Assert-True ($r.Output.Contains('AGENTS.md  Tenacior protocol block updated')) 'opencode update message missing'
+  Assert-True ($r.Output.Contains('AGENTS.md  local profile block updated')) 'opencode local update message missing'
+  if ($script:Failed -eq $before) { Pass 'opencode preserves existing AGENTS.md and updates blocks in place' }
+
+  $before = $script:Failed
+  $copyOpenCodeNoLocal = Copy-Repo 'repo-opencode-nolocal'
+  $opencodeNoLocal = New-TestDir 'opencode-nolocal'
+  $opencodeNoLocalAgents = Join-Path $opencodeNoLocal 'AGENTS.md'
+  $r = Invoke-Installer $copy @('opencode', $opencodeNoLocal)
+  Assert-True ($r.ExitCode -eq 0) "opencode nolocal seed exited $($r.ExitCode): $($r.Output)"
+  $r = Invoke-Installer $copyOpenCodeNoLocal @('opencode', $opencodeNoLocal)
+  Assert-True ($r.ExitCode -eq 0) "opencode nolocal install exited $($r.ExitCode): $($r.Output)"
+  Assert-True ($r.Output.Contains('not present in repo; any existing local profile block in AGENTS.md is left untouched')) 'opencode nolocal message missing'
+  Assert-Contains $opencodeNoLocalAgents 'updated opencode profile marker' 'opencode nolocal local profile lost'
+  Assert-OccurrenceCount $opencodeNoLocalAgents '<!-- tenacior:local:start -->' 1 'opencode nolocal local marker count wrong'
+  Assert-OccurrenceCount $opencodeNoLocalAgents '<!-- tenacior:start -->' 1 'opencode nolocal protocol marker count wrong'
+  if ($script:Failed -eq $before) { Pass 'opencode missing local profile leaves existing local block untouched' }
+
+  $before = $script:Failed
+  $opencodeOrphan = New-TestDir 'opencode-orphan'
+  $opencodeOrphanAgents = Join-Path $opencodeOrphan 'AGENTS.md'
+  [System.IO.File]::WriteAllText($opencodeOrphanAgents, "<!-- tenacior:start -->`r`n")
+  $r = Invoke-Installer $copyOpenCodeNoLocal @('opencode', $opencodeOrphan)
+  Assert-True ($r.ExitCode -ne 0) 'opencode orphan start marker should fail'
+  Assert-True ($r.Output.Contains('Tenacior protocol start marker but no end marker')) 'opencode orphan start error missing'
+  Assert-NotContains $opencodeOrphanAgents 'Mandatory workflow, in order:' 'opencode orphan start wrote protocol'
+  [System.IO.File]::WriteAllText($opencodeOrphanAgents, "<!-- tenacior:end -->`r`n")
+  $r = Invoke-Installer $copyOpenCodeNoLocal @('opencode', $opencodeOrphan)
+  Assert-True ($r.ExitCode -ne 0) 'opencode orphan end marker should fail'
+  Assert-True ($r.Output.Contains('Tenacior protocol end marker but no start marker')) 'opencode orphan end error missing'
+  [System.IO.File]::WriteAllText($opencodeOrphanAgents, "<!-- tenacior:end -->`r`n<!-- tenacior:start -->`r`n")
+  $r = Invoke-Installer $copyOpenCodeNoLocal @('opencode', $opencodeOrphan)
+  Assert-True ($r.ExitCode -ne 0) 'opencode end-before-start should fail'
+  Assert-True ($r.Output.Contains('end marker before the start marker')) 'opencode end-before-start error missing'
+  [System.IO.File]::WriteAllText($opencodeOrphanAgents, "# Rules`r`n<!-- tenacior:local:start -->`r`n")
+  $r = Invoke-Installer $copy @('opencode', $opencodeOrphan)
+  Assert-True ($r.ExitCode -ne 0) 'opencode local orphan marker should fail'
+  Assert-True ($r.Output.Contains('Tenacior local profile start marker but no end marker')) 'opencode local orphan error missing'
+  [System.IO.File]::WriteAllText($opencodeOrphanAgents, "# Rules`r`nfoo <!-- tenacior:start --> bar`r`nbaz <!-- tenacior:end --> qux`r`n")
+  $r = Invoke-Installer $copyOpenCodeNoLocal @('opencode', $opencodeOrphan)
+  Assert-True ($r.ExitCode -ne 0) 'opencode inline markers should fail'
+  Assert-True ($r.Output.Contains('not on its own line')) 'opencode inline marker error missing'
+  [System.IO.File]::WriteAllText($opencodeOrphanAgents, "<!-- tenacior:start -->`r`nold content`r`n<!-- tenacior:end --> trailing`r`nkeep tail`r`n")
+  $r = Invoke-Installer $copyOpenCodeNoLocal @('opencode', $opencodeOrphan)
+  Assert-True ($r.ExitCode -ne 0) 'opencode trailing end marker should fail'
+  Assert-True ($r.Output.Contains('not on its own line')) 'opencode trailing end marker error missing'
+  Assert-Contains $opencodeOrphanAgents 'old content' 'opencode trailing end marker lost content'
+  Assert-Contains $opencodeOrphanAgents 'keep tail' 'opencode trailing end marker lost tail'
+  if ($script:Failed -eq $before) { Pass 'opencode marker errors' }
+
+  $before = $script:Failed
+  $opencodeDir = New-TestDir 'opencode-agents-dir'
+  New-Item -ItemType Directory -Path (Join-Path $opencodeDir 'AGENTS.md') -Force | Out-Null
+  $r = Invoke-Installer $copyOpenCodeNoLocal @('opencode', $opencodeDir)
+  Assert-True ($r.ExitCode -ne 0) 'opencode AGENTS.md directory should fail'
+  Assert-True ($r.Output.Contains('is a directory; OpenCode expects AGENTS.md to be a file')) 'opencode AGENTS.md directory error missing'
+  Assert-NoFile (Join-Path $opencodeDir 'skills') 'opencode directory error should not install skills'
+  if ($script:Failed -eq $before) { Pass 'opencode AGENTS.md directory error' }
+
+  $before = $script:Failed
+  $opencodeReadOnly = New-TestDir 'opencode-readonly'
+  $opencodeReadOnlyAgents = Join-Path $opencodeReadOnly 'AGENTS.md'
+  [System.IO.File]::WriteAllText($opencodeReadOnlyAgents, "# My rules`r`n")
+  Set-ItemProperty -LiteralPath $opencodeReadOnlyAgents -Name IsReadOnly -Value $true
+  try {
+    $r = Invoke-Installer $copyOpenCodeNoLocal @('opencode', $opencodeReadOnly)
+    Assert-True ($r.ExitCode -ne 0) 'opencode read-only AGENTS.md should fail'
+    Assert-True ($r.Output.Contains('could not write')) 'opencode read-only AGENTS.md error missing'
+    Assert-NotContains $opencodeReadOnlyAgents '<!-- tenacior:start -->' 'opencode read-only AGENTS.md was modified'
+  } finally {
+    Set-ItemProperty -LiteralPath $opencodeReadOnlyAgents -Name IsReadOnly -Value $false
+  }
+  if ($script:Failed -eq $before) { Pass 'opencode read-only AGENTS.md error' }
+
+  $before = $script:Failed
+  $opencodeCrlf = New-TestDir 'opencode-crlf'
+  $opencodeCrlfAgents = Join-Path $opencodeCrlf 'AGENTS.md'
+  [System.IO.File]::WriteAllText($opencodeCrlfAgents, "# My rules`r`n")
+  $r = Invoke-Installer $copyOpenCodeNoLocal @('opencode', $opencodeCrlf)
+  Assert-True ($r.ExitCode -eq 0) "opencode crlf seed exited $($r.ExitCode): $($r.Output)"
+  [System.IO.File]::AppendAllText($opencodeCrlfAgents, "# After`r`n")
+  $r = Invoke-Installer $copyOpenCodeNoLocal @('opencode', $opencodeCrlf)
+  Assert-True ($r.ExitCode -eq 0) "opencode crlf update exited $($r.ExitCode): $($r.Output)"
+  Assert-OccurrenceCount $opencodeCrlfAgents '<!-- tenacior:start -->' 1 'opencode crlf start marker count wrong'
+  Assert-OccurrenceCount $opencodeCrlfAgents '<!-- tenacior:end -->' 1 'opencode crlf end marker count wrong'
+  Assert-Contains $opencodeCrlfAgents '# After' 'opencode crlf after content lost'
+  Assert-Contains $opencodeCrlfAgents 'Mandatory workflow, in order:' 'opencode crlf protocol text missing'
+  if ($script:Failed -eq $before) { Pass 'opencode updates CRLF AGENTS.md blocks' }
+
+  $before = $script:Failed
+  $opencodeSpace = Join-Path $TempRoot 'opencode with space'
+  New-Item -ItemType Directory -Path $opencodeSpace -Force | Out-Null
+  $r = Invoke-Installer $copyOpenCodeNoLocal @('opencode', $opencodeSpace)
+  Assert-True ($r.ExitCode -eq 0) "opencode space path exited $($r.ExitCode): $($r.Output)"
+  Assert-Contains (Join-Path $opencodeSpace 'AGENTS.md') '<!-- tenacior:start -->' 'opencode space AGENTS block missing'
+  Assert-FileExists (Join-Path $opencodeSpace 'skills\tenacior\SKILL.md') 'opencode space skills missing'
+  if ($script:Failed -eq $before) { Pass 'opencode target path with spaces' }
+
+  $before = $script:Failed
   $copyNoLocal = Copy-Repo 'repo-nolocal'
   foreach ($agent in @('devin', 'claude')) {
     $target = New-TestDir "nolocal-$agent"
@@ -520,7 +703,7 @@ try {
 
   $before = $script:Failed
   $copyPlain = Copy-Repo 'repo-plain'
-  foreach ($agent in @('devin', 'claude', 'pi', 'hermes')) {
+  foreach ($agent in @('devin', 'claude', 'pi', 'hermes', 'opencode')) {
     $target = New-TestDir "prune-$agent"
     $skills = Join-Path $target 'skills'
     foreach ($name in @('rigiity', 'stale-skill', 'user-skill')) {
@@ -538,7 +721,7 @@ try {
   if ($script:Failed -eq $before) { Pass 'stale skill pruning keeps user skills' }
 
   $before = $script:Failed
-  foreach ($agent in @('devin', 'claude', 'pi', 'hermes')) {
+  foreach ($agent in @('devin', 'claude', 'pi', 'hermes', 'opencode')) {
     $target = New-TestDir "migrate-$agent"
     $skills = Join-Path $target 'skills'
     $oldSkill = Join-Path $skills 'rigiity'
@@ -669,6 +852,44 @@ try {
     if ($null -eq $oldHermesUserProfile) { Remove-Item Env:USERPROFILE -ErrorAction SilentlyContinue } else { $env:USERPROFILE = $oldHermesUserProfile }
   }
   if ($script:Failed -eq $before) { Pass 'hermes default targets' }
+
+  $before = $script:Failed
+  $fakeOpenCodeUser = New-TestDir 'default-opencode-userprofile'
+  $fakeOpenCodeXdg = New-TestDir 'default-opencode-xdg'
+  $fakeOpenCodeXdgUser = New-TestDir 'default-opencode-xdg-userprofile'
+  $fakeOpenCodeConfig = New-TestDir 'default-opencode-config'
+  $fakeOpenCodeIgnoredXdg = New-TestDir 'default-opencode-ignored-xdg'
+  $oldOpenCodeConfigDir = $env:OPENCODE_CONFIG_DIR
+  $oldOpenCodeXdg = $env:XDG_CONFIG_HOME
+  $oldOpenCodeUserProfile = $env:USERPROFILE
+  try {
+    $env:USERPROFILE = $fakeOpenCodeUser
+    Remove-Item Env:OPENCODE_CONFIG_DIR -ErrorAction SilentlyContinue
+    Remove-Item Env:XDG_CONFIG_HOME -ErrorAction SilentlyContinue
+    $r = Invoke-Installer $copyPlain @('opencode')
+    Assert-True ($r.ExitCode -eq 0) "opencode default target exited $($r.ExitCode): $($r.Output)"
+    Assert-FileExists (Join-Path $fakeOpenCodeUser '.config\opencode\AGENTS.md') 'opencode default AGENTS.md missing'
+    Assert-FileExists (Join-Path $fakeOpenCodeUser '.config\opencode\skills\tenacior\SKILL.md') 'opencode default skills missing'
+
+    $env:USERPROFILE = $fakeOpenCodeXdgUser
+    $env:XDG_CONFIG_HOME = $fakeOpenCodeXdg + '\'
+    $r = Invoke-Installer $copyPlain @('opencode')
+    Assert-True ($r.ExitCode -eq 0) "opencode xdg target exited $($r.ExitCode): $($r.Output)"
+    Assert-FileExists (Join-Path $fakeOpenCodeXdg 'opencode\AGENTS.md') 'opencode xdg AGENTS.md missing'
+    Assert-NoFile (Join-Path $fakeOpenCodeXdgUser '.config\opencode\AGENTS.md') 'opencode xdg should not write USERPROFILE fallback'
+
+    $env:XDG_CONFIG_HOME = $fakeOpenCodeIgnoredXdg
+    $env:OPENCODE_CONFIG_DIR = $fakeOpenCodeConfig + '\'
+    $r = Invoke-Installer $copyPlain @('opencode')
+    Assert-True ($r.ExitCode -eq 0) "opencode config dir target exited $($r.ExitCode): $($r.Output)"
+    Assert-FileExists (Join-Path $fakeOpenCodeConfig 'AGENTS.md') 'opencode config dir AGENTS.md missing'
+    Assert-NoFile (Join-Path $fakeOpenCodeIgnoredXdg 'opencode\AGENTS.md') 'opencode config dir should not write XDG fallback'
+  } finally {
+    if ($null -eq $oldOpenCodeConfigDir) { Remove-Item Env:OPENCODE_CONFIG_DIR -ErrorAction SilentlyContinue } else { $env:OPENCODE_CONFIG_DIR = $oldOpenCodeConfigDir }
+    if ($null -eq $oldOpenCodeXdg) { Remove-Item Env:XDG_CONFIG_HOME -ErrorAction SilentlyContinue } else { $env:XDG_CONFIG_HOME = $oldOpenCodeXdg }
+    if ($null -eq $oldOpenCodeUserProfile) { Remove-Item Env:USERPROFILE -ErrorAction SilentlyContinue } else { $env:USERPROFILE = $oldOpenCodeUserProfile }
+  }
+  if ($script:Failed -eq $before) { Pass 'opencode default targets' }
 
   $before = $script:Failed
   $aliasTarget = New-TestDir 'alias'

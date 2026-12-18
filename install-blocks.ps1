@@ -71,7 +71,9 @@ function Upsert-Block {
     return [pscustomobject]@{ Text = ($before + $block + $after); Action = 'updated' }
   }
 
-  if ($Text.EndsWith([string][char]10)) {
+  if ($Text.Length -eq 0) {
+    $result = $block + $nl
+  } elseif ($Text.EndsWith([string][char]10)) {
     $result = $Text + $nl + $block + $nl
   } else {
     $result = $Text + $nl + $nl + $block + $nl
@@ -79,38 +81,74 @@ function Upsert-Block {
   return [pscustomobject]@{ Text = $result; Action = 'added' }
 }
 
-$soul = $env:TENACIOR_SOUL_MD
+$mode = $env:TENACIOR_BLOCK_MODE
+$target = $env:TENACIOR_BLOCK_TARGET
 $agents = $env:TENACIOR_AGENTS_SRC
 $local = $env:TENACIOR_LOCAL_SRC
 
-if ([string]::IsNullOrEmpty($soul) -or [string]::IsNullOrEmpty($agents)) {
-  Write-ErrLine 'missing TENACIOR_SOUL_MD or TENACIOR_AGENTS_SRC environment variables'
+if ([string]::IsNullOrEmpty($mode)) {
+  Write-ErrLine 'missing TENACIOR_BLOCK_MODE environment variable'
+  exit 1
+}
+if ($mode -ne 'hermes' -and $mode -ne 'opencode') {
+  Write-ErrLine ("unknown TENACIOR_BLOCK_MODE '" + $mode + "'; expected 'hermes' or 'opencode'")
+  exit 1
+}
+if ([string]::IsNullOrEmpty($target) -or [string]::IsNullOrEmpty($agents)) {
+  Write-ErrLine 'missing TENACIOR_BLOCK_TARGET or TENACIOR_AGENTS_SRC environment variables'
   exit 1
 }
 
-if (Test-Path -LiteralPath $soul -PathType Container) {
-  Write-WarnLine ($soul + ' is a directory; Hermes expects a file there, so the Tenacior protocol was not installed')
-  exit 0
-}
-if ((Test-Path -LiteralPath $soul) -and -not (Test-Path -LiteralPath $soul -PathType Leaf)) {
-  Write-WarnLine ($soul + ' exists but is not a regular file; the Tenacior protocol was not installed')
-  exit 0
-}
-if (-not (Test-Path -LiteralPath $soul -PathType Leaf)) {
-  Write-WarnLine ($soul + ' not found; Hermes seeds SOUL.md on first run, so start Hermes once and re-run the installer to add the Tenacior protocol')
-  exit 0
+if ($mode -eq 'hermes') {
+  $displayName = 'SOUL.md'
+} else {
+  $displayName = 'AGENTS.md'
 }
 
-try {
-  $content = Read-TextFile $soul
-} catch {
-  Write-ErrLine $_.Exception.Message
-  exit 1
-}
+$content = ''
 
-if ($content.Trim().Length -eq 0) {
-  Write-WarnLine ($soul + ' is empty; Hermes falls back to its default identity. Add your identity text or delete the file and let Hermes seed it, then re-run the installer to add the Tenacior protocol')
-  exit 0
+if ($mode -eq 'hermes') {
+  if (Test-Path -LiteralPath $target -PathType Container) {
+    Write-WarnLine ($target + ' is a directory; Hermes expects a file there, so the Tenacior protocol was not installed')
+    exit 0
+  }
+  if ((Test-Path -LiteralPath $target) -and -not (Test-Path -LiteralPath $target -PathType Leaf)) {
+    Write-WarnLine ($target + ' exists but is not a regular file; the Tenacior protocol was not installed')
+    exit 0
+  }
+  if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
+    Write-WarnLine ($target + ' not found; Hermes seeds SOUL.md on first run, so start Hermes once and re-run the installer to add the Tenacior protocol')
+    exit 0
+  }
+
+  try {
+    $content = Read-TextFile $target
+  } catch {
+    Write-ErrLine $_.Exception.Message
+    exit 1
+  }
+
+  if ($content.Trim().Length -eq 0) {
+    Write-WarnLine ($target + ' is empty; Hermes falls back to its default identity. Add your identity text or delete the file and let Hermes seed it, then re-run the installer to add the Tenacior protocol')
+    exit 0
+  }
+} else {
+  if (Test-Path -LiteralPath $target -PathType Container) {
+    Write-ErrLine ($target + ' is a directory; OpenCode expects AGENTS.md to be a file, so the Tenacior protocol was not installed; move or remove it and re-run the installer')
+    exit 1
+  }
+  if ((Test-Path -LiteralPath $target) -and -not (Test-Path -LiteralPath $target -PathType Leaf)) {
+    Write-ErrLine ($target + ' exists but is not a regular file; OpenCode expects AGENTS.md to be a file, so the Tenacior protocol was not installed; replace it with a file and re-run the installer')
+    exit 1
+  }
+  if (Test-Path -LiteralPath $target -PathType Leaf) {
+    try {
+      $content = Read-TextFile $target
+    } catch {
+      Write-ErrLine $_.Exception.Message
+      exit 1
+    }
+  }
 }
 
 try {
@@ -119,32 +157,32 @@ try {
   $localStart = '<!-- tenacior:local:start -->'
   $localEnd = '<!-- tenacior:local:end -->'
 
-  $protocolResult = Upsert-Block -Text $content -StartMarker $protocolStart -EndMarker $protocolEnd -SourcePath $agents -Label 'protocol' -DisplayPath $soul
+  $protocolResult = Upsert-Block -Text $content -StartMarker $protocolStart -EndMarker $protocolEnd -SourcePath $agents -Label 'protocol' -DisplayPath $target
   $content = $protocolResult.Text
   $protocolAction = $protocolResult.Action
   $localAction = ''
 
   if (-not [string]::IsNullOrEmpty($local) -and (Test-Path -LiteralPath $local -PathType Leaf)) {
-    $localResult = Upsert-Block -Text $content -StartMarker $localStart -EndMarker $localEnd -SourcePath $local -Label 'local profile' -DisplayPath $soul
+    $localResult = Upsert-Block -Text $content -StartMarker $localStart -EndMarker $localEnd -SourcePath $local -Label 'local profile' -DisplayPath $target
     $content = $localResult.Text
     $localAction = $localResult.Action
   }
 
   $utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
   try {
-    [System.IO.File]::WriteAllText($soul, $content, $utf8NoBom)
+    [System.IO.File]::WriteAllText($target, $content, $utf8NoBom)
   } catch {
-    throw ('could not write ' + $soul + ' (check permissions, or a read-only flag on the target file)')
+    throw ('could not write ' + $target + ' (check permissions, or a read-only flag on the target file)')
   }
 } catch {
   Write-ErrLine $_.Exception.Message
   exit 1
 }
 
-[Console]::Out.WriteLine('  SOUL.md  Tenacior protocol block ' + $protocolAction)
+[Console]::Out.WriteLine('  ' + $displayName + '  Tenacior protocol block ' + $protocolAction)
 if ($localAction -ne '') {
-  [Console]::Out.WriteLine('  SOUL.md  local profile block ' + $localAction)
+  [Console]::Out.WriteLine('  ' + $displayName + '  local profile block ' + $localAction)
 } else {
-  [Console]::Out.WriteLine('  AGENTS.local.md  not present in repo; any existing local profile block in SOUL.md is left untouched')
+  [Console]::Out.WriteLine('  AGENTS.local.md  not present in repo; any existing local profile block in ' + $displayName + ' is left untouched')
 }
 exit 0

@@ -4,7 +4,7 @@ setlocal DisableDelayedExpansion EnableExtensions
 rem Tenacior protocols installer: copies the shared protocol into the selected
 rem coding agent's global config directory.
 rem Usage: install.bat <agent> [target-root]
-rem   agents: devin, claude (alias: claude-code), pi
+rem   agents: devin, claude (alias: claude-code), pi, hermes, opencode
 rem Delayed expansion stays off so values containing ! survive assignment;
 rem output that embeds paths goes through :say, which enables it locally so
 rem & and friends in paths cannot break the parser.
@@ -17,9 +17,9 @@ set "TARGET_ROOT=%~2"
 
 if not defined AGENT (
   if defined RAW_AGENT (
-    set "SAY=error: agent is empty; choose one of: devin, claude, pi, hermes"
+    set "SAY=error: agent is empty; choose one of: devin, claude, pi, hermes, opencode"
   ) else (
-    set "SAY=error: no agent specified; choose one of: devin, claude, pi, hermes"
+    set "SAY=error: no agent specified; choose one of: devin, claude, pi, hermes, opencode"
   )
   call :say_err
   call :usage
@@ -45,7 +45,8 @@ if /i "%AGENT%"=="claude" goto :agent_claude
 if /i "%AGENT%"=="claude-code" goto :agent_claude
 if /i "%AGENT%"=="pi" goto :agent_pi
 if /i "%AGENT%"=="hermes" goto :agent_hermes
-set "SAY=error: unknown agent '%AGENT%'; choose one of: devin, claude, pi, hermes"
+if /i "%AGENT%"=="opencode" goto :agent_opencode
+set "SAY=error: unknown agent '%AGENT%'; choose one of: devin, claude, pi, hermes, opencode"
 call :say_err
 call :usage
 exit /b 1
@@ -55,6 +56,7 @@ set "AGENT_LABEL=Devin"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=0"
 set "HERMES_SOUL_BLOCK=0"
+set "OPENCODE_AGENTS_BLOCK=0"
 goto :agent_ready
 
 :agent_claude
@@ -62,6 +64,7 @@ set "AGENT_LABEL=Claude Code"
 set "NEEDS_CLAUDE_SHIM=1"
 set "PI_APPEND_PROFILE=0"
 set "HERMES_SOUL_BLOCK=0"
+set "OPENCODE_AGENTS_BLOCK=0"
 goto :agent_ready
 
 :agent_pi
@@ -69,6 +72,7 @@ set "AGENT_LABEL=Pi"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=1"
 set "HERMES_SOUL_BLOCK=0"
+set "OPENCODE_AGENTS_BLOCK=0"
 goto :agent_ready
 
 :agent_hermes
@@ -76,6 +80,16 @@ set "AGENT_LABEL=Hermes"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=0"
 set "HERMES_SOUL_BLOCK=1"
+set "OPENCODE_AGENTS_BLOCK=0"
+goto :agent_ready
+
+:agent_opencode
+set "AGENT_LABEL=OpenCode"
+set "NEEDS_CLAUDE_SHIM=0"
+set "PI_APPEND_PROFILE=0"
+set "HERMES_SOUL_BLOCK=0"
+set "OPENCODE_AGENTS_BLOCK=1"
+goto :agent_ready
 
 :agent_ready
 if defined TARGET_ROOT goto :target_ready
@@ -89,17 +103,17 @@ call :resolve_default_target || exit /b 1
 :target_ready
 if "%TARGET_ROOT:~-1%"=="\" set "TARGET_ROOT=%TARGET_ROOT:~0,-1%"
 if not defined TARGET_ROOT (
-  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude or C:\Users\you\.pi\agent"
+  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude, C:\Users\you\.pi\agent, or C:\Users\you\.config\opencode"
   call :say_err
   exit /b 1
 )
 if "%TARGET_ROOT%"=="\" (
-  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude or C:\Users\you\.pi\agent"
+  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude, C:\Users\you\.pi\agent, or C:\Users\you\.config\opencode"
   call :say_err
   exit /b 1
 )
 if "%TARGET_ROOT:~-1%"==":" (
-  set "SAY=error: refusing to use a drive root as the target root; pass a real directory like C:\Users\you\.claude or C:\Users\you\.pi\agent"
+  set "SAY=error: refusing to use a drive root as the target root; pass a real directory like C:\Users\you\.claude, C:\Users\you\.pi\agent, or C:\Users\you\.config\opencode"
   call :say_err
   exit /b 1
 )
@@ -124,6 +138,7 @@ echo.
 
 call :ensure_dir "%TARGET_ROOT%" || exit /b 1
 if "%HERMES_SOUL_BLOCK%"=="1" goto :hermes_protocol
+if "%OPENCODE_AGENTS_BLOCK%"=="1" goto :opencode_agents
 copy /Y "%AGENTS_SRC%" "%TARGET_ROOT%\AGENTS.md" >nul
 if errorlevel 1 (
   set "SAY=error: could not write %TARGET_ROOT%\AGENTS.md"
@@ -143,6 +158,11 @@ goto :skills_setup
 
 :hermes_protocol
 call :install_hermes_soul || exit /b 1
+goto :skills_setup
+
+:opencode_agents
+call :install_opencode_agents || exit /b 1
+goto :skills_setup
 
 :skills_setup
 set "TARGET_SKILLS=%TARGET_ROOT%\skills"
@@ -236,6 +256,7 @@ echo   devin    Devin CLI; default %%APPDATA%%\devin
 echo   claude   Claude Code; default %%USERPROFILE%%\.claude, or %%CLAUDE_CONFIG_DIR%% when set; alias claude-code
 echo   pi       Pi coding agent; default %%USERPROFILE%%\.pi\agent, or %%PI_CODING_AGENT_DIR%% when set
 echo   hermes   Hermes Agent; default %%LOCALAPPDATA%%\hermes, or %%HERMES_HOME%% when set
+echo   opencode OpenCode; default %%USERPROFILE%%\.config\opencode, or %%OPENCODE_CONFIG_DIR%% / %%XDG_CONFIG_HOME%%\opencode when set
 echo.
 echo Arguments:
 echo   agent        Which agent to install for.
@@ -246,10 +267,12 @@ echo   install.bat devin
 echo   install.bat claude
 echo   install.bat pi
 echo   install.bat hermes
+echo   install.bat opencode
 echo   install.bat claude C:\Users\you\.claude
 exit /b 0
 
 :resolve_default_target
+if /i "%AGENT%"=="opencode" goto :resolve_opencode_target
 if /i "%AGENT%"=="hermes" goto :resolve_hermes_target
 if /i "%AGENT%"=="pi" goto :resolve_pi_target
 if "%NEEDS_CLAUDE_SHIM%"=="1" goto :resolve_claude_target
@@ -330,6 +353,49 @@ set "HERMES_AGENT_DIR=%USERPROFILE%%HERMES_HOME:~1%"
 set "HERMES_AGENT_DIR=%HERMES_AGENT_DIR:/=\%"
 :resolve_hermes_env_done
 set "TARGET_ROOT=%HERMES_AGENT_DIR%"
+exit /b 0
+
+:resolve_opencode_target
+if defined OPENCODE_CONFIG_DIR goto :resolve_opencode_config_dir
+if defined XDG_CONFIG_HOME goto :resolve_opencode_xdg_dir
+if not defined USERPROFILE (
+  set "SAY=error: neither OPENCODE_CONFIG_DIR, XDG_CONFIG_HOME, nor USERPROFILE is set, so the default OpenCode config directory cannot be resolved."
+  call :say_err
+  set "SAY=       Pass the target root as the second argument, e.g.: install.bat opencode C:\Users\you\.config\opencode"
+  call :say_err
+  exit /b 1
+)
+set "TARGET_ROOT=%USERPROFILE%\.config\opencode"
+exit /b 0
+
+:resolve_opencode_config_dir
+set "OPENCODE_AGENT_DIR=%OPENCODE_CONFIG_DIR%"
+set "OPENCODE_AGENT_DIR=%OPENCODE_AGENT_DIR:/=\%"
+:resolve_opencode_config_trim
+if not defined OPENCODE_AGENT_DIR goto :resolve_opencode_config_trimmed
+if "%OPENCODE_AGENT_DIR:~-1%"=="\" (
+  set "OPENCODE_AGENT_DIR=%OPENCODE_AGENT_DIR:~0,-1%"
+  goto :resolve_opencode_config_trim
+)
+:resolve_opencode_config_trimmed
+set "TARGET_ROOT=%OPENCODE_AGENT_DIR%"
+exit /b 0
+
+:resolve_opencode_xdg_dir
+set "OPENCODE_AGENT_DIR=%XDG_CONFIG_HOME%"
+set "OPENCODE_AGENT_DIR=%OPENCODE_AGENT_DIR:/=\%"
+:resolve_opencode_xdg_trim
+if not defined OPENCODE_AGENT_DIR goto :resolve_opencode_xdg_trimmed
+if "%OPENCODE_AGENT_DIR:~-1%"=="\" (
+  set "OPENCODE_AGENT_DIR=%OPENCODE_AGENT_DIR:~0,-1%"
+  goto :resolve_opencode_xdg_trim
+)
+:resolve_opencode_xdg_trimmed
+if not defined OPENCODE_AGENT_DIR (
+  set "TARGET_ROOT=\opencode"
+) else (
+  set "TARGET_ROOT=%OPENCODE_AGENT_DIR%\opencode"
+)
 exit /b 0
 
 :resolve_claude_target
@@ -432,27 +498,14 @@ if exist "%TARGET_ROOT%\AGENTS.override.md" if not exist "%TARGET_ROOT%\AGENTS.o
 exit /b 0
 
 :install_hermes_soul
-if exist "%SCRIPT_DIR%install-hermes.ps1" goto :hermes_helper_found
-set "SAY=error: installer helper not found: %SCRIPT_DIR%install-hermes.ps1"
-call :say_err
-set "SAY=       Re-clone the repo or restore the file, then re-run the installer."
-call :say_err
-exit /b 1
-
-:hermes_helper_found
-where powershell.exe >nul 2>nul
-if not errorlevel 1 goto :hermes_powershell_found
-set "SAY=error: Windows PowerShell is required to manage the Hermes SOUL.md block, but powershell.exe was not found"
-call :say_err
-set "SAY=       Hermes on Windows requires PowerShell; install or enable it, then re-run the installer."
-call :say_err
-exit /b 1
-
-:hermes_powershell_found
-set "TENACIOR_SOUL_MD=%TARGET_ROOT%\SOUL.md"
+set "BLOCK_HELPER_DESC=Hermes SOUL.md block"
+set "BLOCK_HELPER_HINT=Hermes on Windows requires PowerShell; install or enable it, then re-run the installer."
+call :check_block_helper || exit /b 1
+set "TENACIOR_BLOCK_MODE=hermes"
+set "TENACIOR_BLOCK_TARGET=%TARGET_ROOT%\SOUL.md"
 set "TENACIOR_AGENTS_SRC=%AGENTS_SRC%"
 set "TENACIOR_LOCAL_SRC=%SCRIPT_DIR%protocol\AGENTS.local.md"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%install-hermes.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%install-blocks.ps1"
 if not errorlevel 1 goto :hermes_soul_done
 set "SAY=error: could not install the Tenacior protocol into %TARGET_ROOT%\SOUL.md"
 call :say_err
@@ -460,6 +513,40 @@ exit /b 1
 
 :hermes_soul_done
 exit /b 0
+
+:install_opencode_agents
+set "BLOCK_HELPER_DESC=OpenCode AGENTS.md blocks"
+set "BLOCK_HELPER_HINT=OpenCode on Windows requires PowerShell; install or enable it, then re-run the installer."
+call :check_block_helper || exit /b 1
+set "TENACIOR_BLOCK_MODE=opencode"
+set "TENACIOR_BLOCK_TARGET=%TARGET_ROOT%\AGENTS.md"
+set "TENACIOR_AGENTS_SRC=%AGENTS_SRC%"
+set "TENACIOR_LOCAL_SRC=%SCRIPT_DIR%protocol\AGENTS.local.md"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%install-blocks.ps1"
+if not errorlevel 1 goto :opencode_agents_done
+set "SAY=error: could not install the Tenacior protocol into %TARGET_ROOT%\AGENTS.md"
+call :say_err
+exit /b 1
+
+:opencode_agents_done
+exit /b 0
+
+:check_block_helper
+if exist "%SCRIPT_DIR%install-blocks.ps1" goto :block_helper_found
+set "SAY=error: installer helper not found: %SCRIPT_DIR%install-blocks.ps1"
+call :say_err
+set "SAY=       Re-clone the repo or restore the file, then re-run the installer."
+call :say_err
+exit /b 1
+
+:block_helper_found
+where powershell.exe >nul 2>nul
+if not errorlevel 1 exit /b 0
+set "SAY=error: Windows PowerShell is required to manage the %BLOCK_HELPER_DESC%, but powershell.exe was not found"
+call :say_err
+set "SAY=       %BLOCK_HELPER_HINT%"
+call :say_err
+exit /b 1
 
 :install_claude_shim
 set "CLAUDE_MD=%TARGET_ROOT%\CLAUDE.md"

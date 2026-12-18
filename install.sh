@@ -2,7 +2,7 @@
 # Tenacior protocols installer: copies the shared protocol into the selected
 # coding agent's global config directory.
 # Usage: install.sh <agent> [target-root]
-#   agents: devin, claude (alias: claude-code), pi
+#   agents: devin, claude (alias: claude-code), pi, hermes, opencode
 
 if [ -z "${BASH_VERSION:-}" ]; then
   exec bash "$0" "$@"
@@ -10,20 +10,20 @@ fi
 
 if [ "${BASH_SOURCE[0]}" != "$0" ]; then
   >&2 echo "error: install.sh must be executed, not sourced; sourcing would change your shell's options and could exit it"
-  >&2 echo "       run it as: ./install.sh <devin|claude|pi|hermes> [target-root]"
+  >&2 echo "       run it as: ./install.sh <devin|claude|pi|hermes|opencode> [target-root]"
   return 1
 fi
 
 set -euo pipefail
 
-HERMES_TMP_DIR=""
-cleanup_hermes_tmp() {
-  if [ -n "$HERMES_TMP_DIR" ]; then
-    rm -rf "${HERMES_TMP_DIR:?}" || true
-    HERMES_TMP_DIR=""
+INSTALL_TMP_DIR=""
+cleanup_install_tmp() {
+  if [ -n "$INSTALL_TMP_DIR" ]; then
+    rm -rf "${INSTALL_TMP_DIR:?}" || true
+    INSTALL_TMP_DIR=""
   fi
 }
-trap cleanup_hermes_tmp EXIT
+trap cleanup_install_tmp EXIT
 
 die() {
   >&2 echo "error: $*"
@@ -49,6 +49,7 @@ Agents:
   claude   Claude Code (~/.claude, or $CLAUDE_CONFIG_DIR; alias: claude-code)
   pi       Pi coding agent (~/.pi/agent, or $PI_CODING_AGENT_DIR; Windows: %USERPROFILE%\.pi\agent)
   hermes   Hermes Agent (~/.hermes, or $HERMES_HOME; Windows: %LOCALAPPDATA%\hermes)
+  opencode OpenCode (~/.config/opencode, or $OPENCODE_CONFIG_DIR / $XDG_CONFIG_HOME/opencode; Windows: %USERPROFILE%\.config\opencode)
 
 Arguments:
   agent        Which agent to install for.
@@ -59,6 +60,7 @@ Examples:
   ./install.sh claude
   ./install.sh pi
   ./install.sh hermes
+  ./install.sh opencode
   ./install.sh claude /tmp/claude-config
 EOF
 }
@@ -73,7 +75,7 @@ for arg in "$@"; do
 done
 
 if [ "$#" -eq 0 ]; then
-  >&2 echo "error: no agent specified; choose one of: devin, claude, pi, hermes"
+  >&2 echo "error: no agent specified; choose one of: devin, claude, pi, hermes, opencode"
   >&2 usage
   exit 1
 fi
@@ -85,27 +87,38 @@ case "$AGENT" in
     NEEDS_CLAUDE_SHIM=0
     PI_APPEND_PROFILE=0
     HERMES_SOUL_BLOCK=0
+    OPENCODE_AGENTS_BLOCK=0
     ;;
   claude|claude-code)
     AGENT_LABEL="Claude Code"
     NEEDS_CLAUDE_SHIM=1
     PI_APPEND_PROFILE=0
     HERMES_SOUL_BLOCK=0
+    OPENCODE_AGENTS_BLOCK=0
     ;;
   pi)
     AGENT_LABEL="Pi"
     NEEDS_CLAUDE_SHIM=0
     PI_APPEND_PROFILE=1
     HERMES_SOUL_BLOCK=0
+    OPENCODE_AGENTS_BLOCK=0
     ;;
   hermes)
     AGENT_LABEL="Hermes"
     NEEDS_CLAUDE_SHIM=0
     PI_APPEND_PROFILE=0
     HERMES_SOUL_BLOCK=1
+    OPENCODE_AGENTS_BLOCK=0
+    ;;
+  opencode)
+    AGENT_LABEL="OpenCode"
+    NEEDS_CLAUDE_SHIM=0
+    PI_APPEND_PROFILE=0
+    HERMES_SOUL_BLOCK=0
+    OPENCODE_AGENTS_BLOCK=1
     ;;
   *)
-    >&2 echo "error: unknown agent '$AGENT'; choose one of: devin, claude, pi, hermes"
+    >&2 echo "error: unknown agent '$AGENT'; choose one of: devin, claude, pi, hermes, opencode"
     >&2 usage
     exit 1
     ;;
@@ -174,6 +187,21 @@ default_target() {
         return 1
       fi
       ;;
+    opencode)
+      if [ -n "${OPENCODE_CONFIG_DIR:-}" ]; then
+        printf '%s\n' "$OPENCODE_CONFIG_DIR"
+      elif [ -n "${XDG_CONFIG_HOME:-}" ]; then
+        local xdg_config_home="$XDG_CONFIG_HOME"
+        while [ "${xdg_config_home%/}" != "$xdg_config_home" ]; do
+          xdg_config_home="${xdg_config_home%/}"
+        done
+        printf '%s/opencode\n' "$xdg_config_home"
+      elif [ -n "${HOME:-}" ]; then
+        printf '%s\n' "$HOME/.config/opencode"
+      else
+        return 1
+      fi
+      ;;
   esac
 }
 
@@ -182,7 +210,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || die "could not reso
 if [ "$#" -eq 2 ]; then
   TARGET_ROOT="$2"
 else
-  TARGET_ROOT="$(default_target "$AGENT")" || die "cannot resolve the default target for $AGENT_LABEL; set HOME (and CLAUDE_CONFIG_DIR, PI_CODING_AGENT_DIR, or HERMES_HOME when applicable) or pass the target root as the second argument"
+  TARGET_ROOT="$(default_target "$AGENT")" || die "cannot resolve the default target for $AGENT_LABEL; set HOME (and CLAUDE_CONFIG_DIR, PI_CODING_AGENT_DIR, HERMES_HOME, OPENCODE_CONFIG_DIR, or XDG_CONFIG_HOME when applicable) or pass the target root as the second argument"
 fi
 
 if [ -z "$TARGET_ROOT" ]; then
@@ -195,7 +223,7 @@ while [ "${TARGET_ROOT%/}" != "$TARGET_ROOT" ]; do
   TARGET_ROOT="${TARGET_ROOT%/}"
 done
 if [ -z "$TARGET_ROOT" ]; then
-  die "refusing to use the filesystem root as the target root; pass a real directory like ~/.config/devin, ~/.claude, ~/.pi/agent, or ~/.hermes"
+  die "refusing to use the filesystem root as the target root; pass a real directory like ~/.config/devin, ~/.claude, ~/.pi/agent, ~/.hermes, or ~/.config/opencode"
 fi
 
 PROTOCOL_DIR="$REPO_ROOT/protocol"
@@ -218,7 +246,7 @@ echo
 
 mkdir -p "$TARGET_ROOT" || die "could not create target directory: $TARGET_ROOT (check permissions, or whether a file exists at that path)"
 
-if [ "$HERMES_SOUL_BLOCK" -eq 0 ]; then
+if [ "$HERMES_SOUL_BLOCK" -eq 0 ] && [ "$OPENCODE_AGENTS_BLOCK" -eq 0 ]; then
   cp "$AGENTS_SRC" "$TARGET_ROOT/AGENTS.md" || die "could not write $TARGET_ROOT/AGENTS.md (check permissions, or a read-only flag on the target file)"
   echo "  AGENTS.md  written ($(wc -c < "$TARGET_ROOT/AGENTS.md") bytes)"
 fi
@@ -266,7 +294,7 @@ warn_pi_override() {
   fi
 }
 
-upsert_hermes_block() {
+upsert_block() {
   local input="$1"
   local output="$2"
   local start_marker="$3"
@@ -325,20 +353,22 @@ upsert_hermes_block() {
       }
       END { if (!replaced || !ended) exit 1 }
     ' "$input" > "$output" || die "could not prepare the updated $display (check that the Tenacior $label markers are on their own lines)"
-    HERMES_BLOCK_ACTION="updated"
+    BLOCK_ACTION="updated"
   else
     {
       cat "$input"
-      if [ -n "$(tail -c 1 "$input")" ]; then
+      if [ -s "$input" ]; then
+        if [ -n "$(tail -c 1 "$input")" ]; then
+          printf '\n'
+        fi
         printf '\n'
       fi
-      printf '\n'
       printf '%s\n' "$start_marker"
       cat "$source"
       printf '\n'
       printf '%s\n' "$end_marker"
     } > "$output" || die "could not prepare the updated $display"
-    HERMES_BLOCK_ACTION="added"
+    BLOCK_ACTION="added"
   fi
 }
 
@@ -369,22 +399,22 @@ install_hermes_soul() {
     return 0
   fi
 
-  HERMES_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tenacior-hermes.XXXXXX")" || die "could not create a temporary directory for the Hermes SOUL.md update"
-  local work="$HERMES_TMP_DIR/SOUL.md"
-  local next="$HERMES_TMP_DIR/SOUL.next"
+  INSTALL_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tenacior-hermes.XXXXXX")" || die "could not create a temporary directory for the Hermes SOUL.md update"
+  local work="$INSTALL_TMP_DIR/SOUL.md"
+  local next="$INSTALL_TMP_DIR/SOUL.next"
   local protocol_action local_action=""
   cp "$soul_md" "$work" || die "could not copy $soul_md into a temporary file"
 
-  upsert_hermes_block "$work" "$next" "$protocol_start" "$protocol_end" "$AGENTS_SRC" "protocol" "$soul_md"
-  protocol_action="$HERMES_BLOCK_ACTION"
+  upsert_block "$work" "$next" "$protocol_start" "$protocol_end" "$AGENTS_SRC" "protocol" "$soul_md"
+  protocol_action="$BLOCK_ACTION"
   mv "$next" "$work" || die "could not prepare the updated $soul_md"
 
   if [ -f "$LOCAL_SRC" ]; then
     if [ ! -r "$LOCAL_SRC" ]; then
       die "could not read $LOCAL_SRC (check permissions)"
     fi
-    upsert_hermes_block "$work" "$next" "$local_start" "$local_end" "$LOCAL_SRC" "local profile" "$soul_md"
-    local_action="$HERMES_BLOCK_ACTION"
+    upsert_block "$work" "$next" "$local_start" "$local_end" "$LOCAL_SRC" "local profile" "$soul_md"
+    local_action="$BLOCK_ACTION"
     mv "$next" "$work" || die "could not prepare the updated $soul_md"
   fi
 
@@ -397,8 +427,59 @@ install_hermes_soul() {
   fi
 }
 
+install_opencode_agents() {
+  local agents_md="$TARGET_ROOT/AGENTS.md"
+  local protocol_start="<!-- tenacior:start -->"
+  local protocol_end="<!-- tenacior:end -->"
+  local local_start="<!-- tenacior:local:start -->"
+  local local_end="<!-- tenacior:local:end -->"
+
+  if [ -d "$agents_md" ]; then
+    die "$agents_md is a directory; OpenCode expects AGENTS.md to be a file, so the Tenacior protocol was not installed; move or remove it and re-run the installer"
+  fi
+  if [ -e "$agents_md" ] && [ ! -f "$agents_md" ]; then
+    die "$agents_md exists but is not a regular file; OpenCode expects AGENTS.md to be a file, so the Tenacior protocol was not installed; replace it with a file and re-run the installer"
+  fi
+  if [ -f "$agents_md" ] && [ ! -r "$agents_md" ]; then
+    die "could not read $agents_md (check permissions)"
+  fi
+
+  INSTALL_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tenacior-opencode.XXXXXX")" || die "could not create a temporary directory for the OpenCode AGENTS.md update"
+  local work="$INSTALL_TMP_DIR/AGENTS.md"
+  local next="$INSTALL_TMP_DIR/AGENTS.next"
+  local protocol_action local_action=""
+  if [ -f "$agents_md" ]; then
+    cp "$agents_md" "$work" || die "could not copy $agents_md into a temporary file"
+  else
+    : > "$work" || die "could not prepare a temporary file for $agents_md"
+  fi
+
+  upsert_block "$work" "$next" "$protocol_start" "$protocol_end" "$AGENTS_SRC" "protocol" "$agents_md"
+  protocol_action="$BLOCK_ACTION"
+  mv "$next" "$work" || die "could not prepare the updated $agents_md"
+
+  if [ -f "$LOCAL_SRC" ]; then
+    if [ ! -r "$LOCAL_SRC" ]; then
+      die "could not read $LOCAL_SRC (check permissions)"
+    fi
+    upsert_block "$work" "$next" "$local_start" "$local_end" "$LOCAL_SRC" "local profile" "$agents_md"
+    local_action="$BLOCK_ACTION"
+    mv "$next" "$work" || die "could not prepare the updated $agents_md"
+  fi
+
+  cat "$work" > "$agents_md" || die "could not write $agents_md (check permissions, or a read-only flag on the target file)"
+  echo "  AGENTS.md  Tenacior protocol block $protocol_action"
+  if [ -n "$local_action" ]; then
+    echo "  AGENTS.md  local profile block $local_action"
+  else
+    echo "  AGENTS.local.md  not present in repo; any existing local profile block in AGENTS.md is left untouched"
+  fi
+}
+
 if [ "$HERMES_SOUL_BLOCK" -eq 1 ]; then
   install_hermes_soul
+elif [ "$OPENCODE_AGENTS_BLOCK" -eq 1 ]; then
+  install_opencode_agents
 elif [ "$PI_APPEND_PROFILE" -eq 1 ]; then
   install_pi_local
   warn_pi_override
