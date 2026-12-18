@@ -6,6 +6,14 @@ Using the Tenacior protocols implies no affiliation, partnership, endorsement, o
 
 > **Criticality: lightweight.** Advisory agent skills, not depended-on software. Output is still reviewed and verified downstream.
 
+## Why it exists
+
+Tenacior started as Rigiity's own agent instructions. We needed a good workflow that was standardized across our projects, so we wrote it down and kept refining it. Over time it grew from those instructions into this full pack of skills and installers.
+
+We have used it extensively on Rigiity's internal and external projects, and it has improved quality compared to working without it.
+
+Tenacior is intentionally heavier than a default agent setup. It asks for more planning, more review passes, and more context, and it trades tokens and time for quality. If token efficiency is your priority, this is not the right tool.
+
 ## Layout
 
 - `<skill>/SKILL.md` — one skill per directory, auto-detected by the installers.
