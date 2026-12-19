@@ -639,27 +639,32 @@ if exist "%CLAUDE_MD%\" (
   exit /b 1
 )
 if not exist "%CLAUDE_MD%" goto :claude_shim_new
-findstr /c:"<!-- tenacior:start -->" "%CLAUDE_MD%" >nul
-if not errorlevel 1 (
-  findstr /c:"<!-- tenacior:end -->" "%CLAUDE_MD%" >nul
-  if errorlevel 1 (
-    set "SAY=error: %CLAUDE_MD% has a Tenacior start marker but no end marker"
-    call :say_err
-    set "SAY=       Fix or remove the block and re-run the installer."
-    call :say_err
-    exit /b 1
-  )
-  echo   CLAUDE.md  import block already present
-  exit /b 0
+set /a CLAUDE_START_COUNT=0
+set "CLAUDE_START_LINE="
+for /f "delims=:" %%L in ('findstr /n /c:"<!-- tenacior:start -->" "%CLAUDE_MD%"') do (
+  set /a CLAUDE_START_COUNT+=1
+  if not defined CLAUDE_START_LINE set "CLAUDE_START_LINE=%%L"
 )
-findstr /c:"<!-- tenacior:end -->" "%CLAUDE_MD%" >nul
-if not errorlevel 1 (
-  set "SAY=error: %CLAUDE_MD% has a Tenacior end marker but no start marker"
-  call :say_err
-  set "SAY=       Fix or remove the block and re-run the installer."
-  call :say_err
-  exit /b 1
+set /a CLAUDE_END_COUNT=0
+set "CLAUDE_END_LINE="
+for /f "delims=:" %%L in ('findstr /n /c:"<!-- tenacior:end -->" "%CLAUDE_MD%"') do (
+  set /a CLAUDE_END_COUNT+=1
+  if not defined CLAUDE_END_LINE set "CLAUDE_END_LINE=%%L"
 )
+if %CLAUDE_START_COUNT% GTR 1 goto :claude_shim_multiple
+if %CLAUDE_END_COUNT% GTR 1 goto :claude_shim_multiple
+if %CLAUDE_START_COUNT%==1 if %CLAUDE_END_COUNT%==0 goto :claude_shim_orphan_start
+if %CLAUDE_END_COUNT%==1 if %CLAUDE_START_COUNT%==0 goto :claude_shim_orphan_end
+if %CLAUDE_START_COUNT%==0 goto :claude_shim_append
+if %CLAUDE_END_LINE% LSS %CLAUDE_START_LINE% goto :claude_shim_end_before_start
+findstr /x /c:"<!-- tenacior:start -->" "%CLAUDE_MD%" >nul 2>nul
+if errorlevel 1 goto :claude_shim_start_inline
+findstr /x /c:"<!-- tenacior:end -->" "%CLAUDE_MD%" >nul 2>nul
+if errorlevel 1 goto :claude_shim_end_inline
+echo   CLAUDE.md  import block already present
+exit /b 0
+
+:claude_shim_append
 >>"%CLAUDE_MD%" echo.
 >>"%CLAUDE_MD%" echo ^<!-- tenacior:start --^>
 >>"%CLAUDE_MD%" echo @AGENTS.md
@@ -691,6 +696,43 @@ if errorlevel 1 (
 )
 echo   CLAUDE.md  import block added ^(@AGENTS.md, @AGENTS.local.md^)
 exit /b 0
+
+:claude_shim_multiple
+set "CLAUDE_ERROR=has multiple Tenacior protocol markers"
+set "CLAUDE_HINT=Keep one block and re-run the installer."
+goto :claude_shim_error
+
+:claude_shim_orphan_start
+set "CLAUDE_ERROR=has a Tenacior protocol start marker but no end marker"
+set "CLAUDE_HINT=Fix or remove the block and re-run the installer."
+goto :claude_shim_error
+
+:claude_shim_orphan_end
+set "CLAUDE_ERROR=has a Tenacior protocol end marker but no start marker"
+set "CLAUDE_HINT=Fix or remove the block and re-run the installer."
+goto :claude_shim_error
+
+:claude_shim_end_before_start
+set "CLAUDE_ERROR=has a Tenacior protocol end marker before the start marker"
+set "CLAUDE_HINT=Fix or remove the block and re-run the installer."
+goto :claude_shim_error
+
+:claude_shim_start_inline
+set "CLAUDE_ERROR=has a Tenacior protocol start marker that is not on its own line"
+set "CLAUDE_HINT=Fix the block and re-run the installer."
+goto :claude_shim_error
+
+:claude_shim_end_inline
+set "CLAUDE_ERROR=has a Tenacior protocol end marker that is not on its own line"
+set "CLAUDE_HINT=Fix the block and re-run the installer."
+goto :claude_shim_error
+
+:claude_shim_error
+set "SAY=error: %CLAUDE_MD% %CLAUDE_ERROR%"
+call :say_err
+set "SAY=       %CLAUDE_HINT%"
+call :say_err
+exit /b 1
 
 :robocopy_failed
 set "RC=%errorlevel%"

@@ -488,13 +488,46 @@ try {
   [System.IO.File]::WriteAllText($orphanMd, "<!-- tenacior:start -->`r`n")
   $r = Invoke-Installer $copy @('claude', $orphan)
   Assert-True ($r.ExitCode -ne 0) 'orphan start marker should fail'
-  Assert-True ($r.Output.Contains('start marker but no end marker')) 'orphan start error missing'
+  Assert-True ($r.Output.Contains('Tenacior protocol start marker but no end marker')) 'orphan start error missing'
   Assert-NotContains $orphanMd '@AGENTS.md' 'orphan start error should not write the block'
   [System.IO.File]::WriteAllText($orphanMd, "<!-- tenacior:end -->`r`n")
   $r = Invoke-Installer $copy @('claude', $orphan)
   Assert-True ($r.ExitCode -ne 0) 'orphan end marker should fail'
-  Assert-True ($r.Output.Contains('end marker but no start marker')) 'orphan end error missing'
+  Assert-True ($r.Output.Contains('Tenacior protocol end marker but no start marker')) 'orphan end error missing'
   if ($script:Failed -eq $before) { Pass 'claude orphan marker errors' }
+
+  $before = $script:Failed
+  $malformed = New-TestDir 'claude-malformed-markers'
+  $malformedMd = Join-Path $malformed 'CLAUDE.md'
+
+  [System.IO.File]::WriteAllText($malformedMd, "<!-- tenacior:start -->`r`n@AGENTS.md`r`n@AGENTS.local.md`r`n<!-- tenacior:end -->`r`n<!-- tenacior:start -->`r`n@AGENTS.md`r`n@AGENTS.local.md`r`n<!-- tenacior:end -->`r`n")
+  $expectedMalformed = Read-Text $malformedMd
+  $r = Invoke-Installer $copy @('claude', $malformed)
+  Assert-True ($r.ExitCode -ne 0) 'claude duplicate markers should fail'
+  Assert-True ($r.Output.Contains('multiple Tenacior protocol markers')) 'claude duplicate marker error missing'
+  Assert-True ((Read-Text $malformedMd) -eq $expectedMalformed) 'claude duplicate marker error modified CLAUDE.md'
+
+  [System.IO.File]::WriteAllText($malformedMd, "<!-- tenacior:end -->`r`n<!-- tenacior:start -->`r`n")
+  $expectedMalformed = Read-Text $malformedMd
+  $r = Invoke-Installer $copy @('claude', $malformed)
+  Assert-True ($r.ExitCode -ne 0) 'claude end-before-start should fail'
+  Assert-True ($r.Output.Contains('end marker before the start marker')) 'claude end-before-start error missing'
+  Assert-True ((Read-Text $malformedMd) -eq $expectedMalformed) 'claude end-before-start error modified CLAUDE.md'
+
+  [System.IO.File]::WriteAllText($malformedMd, "# Rules`r`nfoo <!-- tenacior:start --> bar`r`nbaz <!-- tenacior:end --> qux`r`n")
+  $expectedMalformed = Read-Text $malformedMd
+  $r = Invoke-Installer $copy @('claude', $malformed)
+  Assert-True ($r.ExitCode -ne 0) 'claude inline markers should fail'
+  Assert-True ($r.Output.Contains('not on its own line')) 'claude inline marker error missing'
+  Assert-True ((Read-Text $malformedMd) -eq $expectedMalformed) 'claude inline marker error modified CLAUDE.md'
+
+  [System.IO.File]::WriteAllText($malformedMd, "<!-- tenacior:start -->`r`n@AGENTS.md`r`n@AGENTS.local.md`r`n<!-- tenacior:end --> trailing`r`n")
+  $expectedMalformed = Read-Text $malformedMd
+  $r = Invoke-Installer $copy @('claude', $malformed)
+  Assert-True ($r.ExitCode -ne 0) 'claude trailing end marker should fail'
+  Assert-True ($r.Output.Contains('not on its own line')) 'claude trailing end marker error missing'
+  Assert-True ((Read-Text $malformedMd) -eq $expectedMalformed) 'claude trailing end marker error modified CLAUDE.md'
+  if ($script:Failed -eq $before) { Pass 'claude malformed marker errors' }
 
   $before = $script:Failed
   $dirTarget = New-TestDir 'claude-md-dir'

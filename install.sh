@@ -365,6 +365,57 @@ warn_override() {
   fi
 }
 
+marker_exact_line_count() {
+  local file="$1"
+  local marker="$2"
+  awk -v marker="$marker" '
+    { line = $0; sub(/\r$/, "", line); if (line == marker) count++ }
+    END { print count + 0 }
+  ' "$file"
+}
+
+# Sets BLOCK_START_COUNT, BLOCK_END_COUNT, BLOCK_START_LINE, BLOCK_END_LINE.
+check_block_markers() {
+  local file="$1"
+  local start_marker="$2"
+  local end_marker="$3"
+  local display="$4"
+  local label="$5"
+  local require_own_lines="$6"
+
+  BLOCK_START_COUNT="$(grep -cF -- "$start_marker" "$file" || true)"
+  BLOCK_END_COUNT="$(grep -cF -- "$end_marker" "$file" || true)"
+  BLOCK_START_LINE=""
+  BLOCK_END_LINE=""
+
+  if [ "$BLOCK_START_COUNT" -gt 1 ] || [ "$BLOCK_END_COUNT" -gt 1 ]; then
+    die "$display has multiple Tenacior $label markers; keep one block and re-run the installer"
+  fi
+  if [ "$BLOCK_START_COUNT" -eq 1 ] && [ "$BLOCK_END_COUNT" -eq 0 ]; then
+    die "$display has a Tenacior $label start marker but no end marker; fix or remove the block and re-run the installer"
+  fi
+  if [ "$BLOCK_END_COUNT" -eq 1 ] && [ "$BLOCK_START_COUNT" -eq 0 ]; then
+    die "$display has a Tenacior $label end marker but no start marker; fix or remove the block and re-run the installer"
+  fi
+  if [ "$BLOCK_START_COUNT" -eq 0 ]; then
+    return 0
+  fi
+
+  BLOCK_START_LINE="$(grep -nF -- "$start_marker" "$file" | head -n 1 | cut -d: -f1)"
+  BLOCK_END_LINE="$(grep -nF -- "$end_marker" "$file" | head -n 1 | cut -d: -f1)"
+  if [ "$BLOCK_END_LINE" -lt "$BLOCK_START_LINE" ]; then
+    die "$display has a Tenacior $label end marker before the start marker; fix or remove the block and re-run the installer"
+  fi
+  if [ "$require_own_lines" -eq 1 ]; then
+    if [ "$(marker_exact_line_count "$file" "$start_marker")" -ne 1 ]; then
+      die "$display has a Tenacior $label start marker that is not on its own line; fix the block and re-run the installer"
+    fi
+    if [ "$(marker_exact_line_count "$file" "$end_marker")" -ne 1 ]; then
+      die "$display has a Tenacior $label end marker that is not on its own line; fix the block and re-run the installer"
+    fi
+  fi
+}
+
 upsert_block() {
   local input="$1"
   local output="$2"
@@ -373,30 +424,13 @@ upsert_block() {
   local source="$5"
   local label="$6"
   local display="$7"
-  local start_count end_count start_line end_line
 
   if [ ! -r "$source" ]; then
     die "could not read $source (check permissions)"
   fi
 
-  start_count="$(grep -cF -- "$start_marker" "$input" || true)"
-  end_count="$(grep -cF -- "$end_marker" "$input" || true)"
-  if [ "$start_count" -gt 1 ] || [ "$end_count" -gt 1 ]; then
-    die "$display has multiple Tenacior $label markers; keep one block and re-run the installer"
-  fi
-  if [ "$start_count" -eq 1 ] && [ "$end_count" -eq 0 ]; then
-    die "$display has a Tenacior $label start marker but no end marker; fix or remove the block and re-run the installer"
-  fi
-  if [ "$end_count" -eq 1 ] && [ "$start_count" -eq 0 ]; then
-    die "$display has a Tenacior $label end marker but no start marker; fix or remove the block and re-run the installer"
-  fi
-
-  if [ "$start_count" -eq 1 ]; then
-    start_line="$(grep -nF -- "$start_marker" "$input" | head -n 1 | cut -d: -f1)"
-    end_line="$(grep -nF -- "$end_marker" "$input" | head -n 1 | cut -d: -f1)"
-    if [ "$end_line" -lt "$start_line" ]; then
-      die "$display has a Tenacior $label end marker before the start marker; fix or remove the block and re-run the installer"
-    fi
+  check_block_markers "$input" "$start_marker" "$end_marker" "$display" "$label" 0
+  if [ "$BLOCK_START_COUNT" -eq 1 ]; then
     SOURCE_FILE="$source" awk -v start="$start_marker" -v end="$end_marker" '
       function clean(line) { sub(/\r$/, "", line); return line }
       function print_block(  line) {
@@ -551,15 +585,13 @@ fi
 install_claude_shim() {
   local claude_md="$TARGET_ROOT/CLAUDE.md"
   if [ -f "$claude_md" ]; then
-    if grep -qF -- "$PROTOCOL_START" "$claude_md"; then
-      if ! grep -qF -- "$PROTOCOL_END" "$claude_md"; then
-        die "$claude_md has a Tenacior start marker but no end marker; fix or remove the block and re-run the installer"
-      fi
+    if [ ! -r "$claude_md" ]; then
+      die "could not read $claude_md (check permissions)"
+    fi
+    check_block_markers "$claude_md" "$PROTOCOL_START" "$PROTOCOL_END" "$claude_md" "protocol" 1
+    if [ "$BLOCK_START_COUNT" -eq 1 ]; then
       echo "  CLAUDE.md  import block already present"
       return 0
-    fi
-    if grep -qF -- "$PROTOCOL_END" "$claude_md"; then
-      die "$claude_md has a Tenacior end marker but no start marker; fix or remove the block and re-run the installer"
     fi
     if [ -s "$claude_md" ]; then
       printf '\n' >> "$claude_md" || die "could not write $claude_md (check permissions, or a read-only flag on the target file)"
