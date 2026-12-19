@@ -10,17 +10,23 @@ rem output that embeds paths goes through :say, which enables it locally so
 rem & and friends in paths cannot break the parser.
 
 set "SCRIPT_DIR=%~dp0"
+set "AGENT_LIST=devin, claude, pi, hermes, opencode, codex, gemini"
 set "RAW_AGENT=%1"
 set "AGENT=%~1"
 set "RAW_TARGET=%2"
 set "TARGET_ROOT=%~2"
+set "AGENT_KEY="
 set "BLOCK_MODE="
+set "BLOCK_TARGET_NAME="
+set "BLOCK_HELPER_DESC="
+set "BLOCK_HELPER_HINT="
+set "OVERRIDE_WARNING_AGENT="
 
 if not defined AGENT (
   if defined RAW_AGENT (
-    set "SAY=error: agent is empty; choose one of: devin, claude, pi, hermes, opencode, codex, gemini"
+    set "SAY=error: agent is empty; choose one of: %AGENT_LIST%"
   ) else (
-    set "SAY=error: no agent specified; choose one of: devin, claude, pi, hermes, opencode, codex, gemini"
+    set "SAY=error: no agent specified; choose one of: %AGENT_LIST%"
   )
   call :say_err
   call :usage
@@ -51,55 +57,76 @@ if /i "%AGENT%"=="codex" goto :agent_codex
 if /i "%AGENT%"=="codex-cli" goto :agent_codex
 if /i "%AGENT%"=="gemini" goto :agent_gemini
 if /i "%AGENT%"=="gemini-cli" goto :agent_gemini
-set "SAY=error: unknown agent '%AGENT%'; choose one of: devin, claude, pi, hermes, opencode, codex, gemini"
+set "SAY=error: unknown agent '%AGENT%'; choose one of: %AGENT_LIST%"
 call :say_err
 call :usage
 exit /b 1
 
 :agent_devin
+set "AGENT_KEY=devin"
 set "AGENT_LABEL=Devin"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=0"
 goto :agent_ready
 
 :agent_claude
+set "AGENT_KEY=claude"
 set "AGENT_LABEL=Claude Code"
 set "NEEDS_CLAUDE_SHIM=1"
 set "PI_APPEND_PROFILE=0"
 goto :agent_ready
 
 :agent_pi
+set "AGENT_KEY=pi"
 set "AGENT_LABEL=Pi"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=1"
+set "OVERRIDE_WARNING_AGENT=Pi"
 goto :agent_ready
 
 :agent_hermes
+set "AGENT_KEY=hermes"
 set "AGENT_LABEL=Hermes"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=0"
 set "BLOCK_MODE=hermes"
+set "BLOCK_TARGET_NAME=SOUL.md"
+set "BLOCK_HELPER_DESC=Hermes SOUL.md block"
+set "BLOCK_HELPER_HINT=Hermes on Windows requires PowerShell; install or enable it, then re-run the installer."
 goto :agent_ready
 
 :agent_opencode
+set "AGENT_KEY=opencode"
 set "AGENT_LABEL=OpenCode"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=0"
 set "BLOCK_MODE=opencode"
+set "BLOCK_TARGET_NAME=AGENTS.md"
+set "BLOCK_HELPER_DESC=OpenCode AGENTS.md blocks"
+set "BLOCK_HELPER_HINT=OpenCode on Windows requires PowerShell; install or enable it, then re-run the installer."
 goto :agent_ready
 
 :agent_codex
+set "AGENT_KEY=codex"
 set "AGENT_LABEL=Codex CLI"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=0"
 set "BLOCK_MODE=codex"
+set "BLOCK_TARGET_NAME=AGENTS.md"
+set "BLOCK_HELPER_DESC=Codex AGENTS.md blocks"
+set "BLOCK_HELPER_HINT=Codex on Windows requires PowerShell; install or enable it, then re-run the installer."
+set "OVERRIDE_WARNING_AGENT=Codex"
 goto :agent_ready
 
 :agent_gemini
+set "AGENT_KEY=gemini"
 set "AGENT_LABEL=Gemini CLI"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=0"
 set "BLOCK_MODE=gemini"
+set "BLOCK_TARGET_NAME=GEMINI.md"
+set "BLOCK_HELPER_DESC=Gemini CLI GEMINI.md blocks"
+set "BLOCK_HELPER_HINT=Gemini CLI on Windows requires PowerShell; install or enable it, then re-run the installer."
 goto :agent_ready
 
 :agent_ready
@@ -167,10 +194,7 @@ if not "%TARGET_SKILLS%"=="%TARGET_ROOT%\skills" (
 echo.
 
 call :ensure_dir "%TARGET_ROOT%" || exit /b 1
-if "%BLOCK_MODE%"=="hermes" goto :hermes_protocol
-if "%BLOCK_MODE%"=="opencode" goto :opencode_agents
-if "%BLOCK_MODE%"=="codex" goto :codex_agents
-if "%BLOCK_MODE%"=="gemini" goto :gemini_context
+if defined BLOCK_MODE goto :install_block_mode
 copy /Y "%AGENTS_SRC%" "%TARGET_ROOT%\AGENTS.md" >nul
 if errorlevel 1 (
   set "SAY=error: could not write %TARGET_ROOT%\AGENTS.md"
@@ -188,33 +212,10 @@ if "%NEEDS_CLAUDE_SHIM%"=="1" (
 )
 goto :skills_setup
 
-:hermes_protocol
-set "BLOCK_HELPER_DESC=Hermes SOUL.md block"
-set "BLOCK_HELPER_HINT=Hermes on Windows requires PowerShell; install or enable it, then re-run the installer."
-set "BLOCK_TARGET_FILE=%TARGET_ROOT%\SOUL.md"
+:install_block_mode
+set "BLOCK_TARGET_FILE=%TARGET_ROOT%\%BLOCK_TARGET_NAME%"
 call :install_blocks || exit /b 1
-goto :skills_setup
-
-:opencode_agents
-set "BLOCK_HELPER_DESC=OpenCode AGENTS.md blocks"
-set "BLOCK_HELPER_HINT=OpenCode on Windows requires PowerShell; install or enable it, then re-run the installer."
-set "BLOCK_TARGET_FILE=%TARGET_ROOT%\AGENTS.md"
-call :install_blocks || exit /b 1
-goto :skills_setup
-
-:codex_agents
-set "BLOCK_HELPER_DESC=Codex AGENTS.md blocks"
-set "BLOCK_HELPER_HINT=Codex on Windows requires PowerShell; install or enable it, then re-run the installer."
-set "BLOCK_TARGET_FILE=%TARGET_ROOT%\AGENTS.md"
-call :install_blocks || exit /b 1
-call :warn_codex_override
-goto :skills_setup
-
-:gemini_context
-set "BLOCK_HELPER_DESC=Gemini CLI GEMINI.md blocks"
-set "BLOCK_HELPER_HINT=Gemini CLI on Windows requires PowerShell; install or enable it, then re-run the installer."
-set "BLOCK_TARGET_FILE=%TARGET_ROOT%\GEMINI.md"
-call :install_blocks || exit /b 1
+if defined OVERRIDE_WARNING_AGENT call :warn_override %OVERRIDE_WARNING_AGENT%
 goto :skills_setup
 
 :skills_setup
@@ -328,14 +329,18 @@ echo   install.bat claude C:\Users\you\.claude
 exit /b 0
 
 :resolve_default_target
-if /i "%AGENT%"=="opencode" goto :resolve_opencode_target
-if /i "%AGENT%"=="hermes" goto :resolve_hermes_target
-if /i "%AGENT%"=="pi" goto :resolve_pi_target
-if /i "%AGENT%"=="codex" goto :resolve_codex_target
-if /i "%AGENT%"=="codex-cli" goto :resolve_codex_target
-if /i "%AGENT%"=="gemini" goto :resolve_gemini_target
-if /i "%AGENT%"=="gemini-cli" goto :resolve_gemini_target
-if "%NEEDS_CLAUDE_SHIM%"=="1" goto :resolve_claude_target
+if /i "%AGENT_KEY%"=="devin" goto :resolve_devin_target
+if /i "%AGENT_KEY%"=="claude" goto :resolve_claude_target
+if /i "%AGENT_KEY%"=="pi" goto :resolve_pi_target
+if /i "%AGENT_KEY%"=="hermes" goto :resolve_hermes_target
+if /i "%AGENT_KEY%"=="opencode" goto :resolve_opencode_target
+if /i "%AGENT_KEY%"=="codex" goto :resolve_codex_target
+if /i "%AGENT_KEY%"=="gemini" goto :resolve_gemini_target
+set "SAY=error: unknown agent '%AGENT%'; choose one of: %AGENT_LIST%"
+call :say_err
+exit /b 1
+
+:resolve_devin_target
 if not defined APPDATA (
   set "SAY=error: APPDATA is not set, so the default Devin config directory cannot be resolved."
   call :say_err
@@ -429,32 +434,20 @@ set "TARGET_ROOT=%USERPROFILE%\.config\opencode"
 exit /b 0
 
 :resolve_opencode_config_dir
-set "OPENCODE_AGENT_DIR=%OPENCODE_CONFIG_DIR%"
-set "OPENCODE_AGENT_DIR=%OPENCODE_AGENT_DIR:/=\%"
-:resolve_opencode_config_trim
-if not defined OPENCODE_AGENT_DIR goto :resolve_opencode_config_trimmed
-if "%OPENCODE_AGENT_DIR:~-1%"=="\" (
-  set "OPENCODE_AGENT_DIR=%OPENCODE_AGENT_DIR:~0,-1%"
-  goto :resolve_opencode_config_trim
-)
-:resolve_opencode_config_trimmed
-set "TARGET_ROOT=%OPENCODE_AGENT_DIR%"
+set "TRIM_VALUE=%OPENCODE_CONFIG_DIR%"
+set "TRIM_VALUE=%TRIM_VALUE:/=\%"
+call :trim_trailing_backslashes
+set "TARGET_ROOT=%TRIM_VALUE%"
 exit /b 0
 
 :resolve_opencode_xdg_dir
-set "OPENCODE_AGENT_DIR=%XDG_CONFIG_HOME%"
-set "OPENCODE_AGENT_DIR=%OPENCODE_AGENT_DIR:/=\%"
-:resolve_opencode_xdg_trim
-if not defined OPENCODE_AGENT_DIR goto :resolve_opencode_xdg_trimmed
-if "%OPENCODE_AGENT_DIR:~-1%"=="\" (
-  set "OPENCODE_AGENT_DIR=%OPENCODE_AGENT_DIR:~0,-1%"
-  goto :resolve_opencode_xdg_trim
-)
-:resolve_opencode_xdg_trimmed
-if not defined OPENCODE_AGENT_DIR (
+set "TRIM_VALUE=%XDG_CONFIG_HOME%"
+set "TRIM_VALUE=%TRIM_VALUE:/=\%"
+call :trim_trailing_backslashes
+if not defined TRIM_VALUE (
   set "TARGET_ROOT=\opencode"
 ) else (
-  set "TARGET_ROOT=%OPENCODE_AGENT_DIR%\opencode"
+  set "TARGET_ROOT=%TRIM_VALUE%\opencode"
 )
 exit /b 0
 
@@ -471,16 +464,10 @@ set "TARGET_ROOT=%USERPROFILE%\.codex"
 exit /b 0
 
 :resolve_codex_env
-set "CODEX_AGENT_DIR=%CODEX_HOME%"
-set "CODEX_AGENT_DIR=%CODEX_AGENT_DIR:/=\%"
-:resolve_codex_trim
-if not defined CODEX_AGENT_DIR goto :resolve_codex_trimmed
-if "%CODEX_AGENT_DIR:~-1%"=="\" (
-  set "CODEX_AGENT_DIR=%CODEX_AGENT_DIR:~0,-1%"
-  goto :resolve_codex_trim
-)
-:resolve_codex_trimmed
-set "TARGET_ROOT=%CODEX_AGENT_DIR%"
+set "TRIM_VALUE=%CODEX_HOME%"
+set "TRIM_VALUE=%TRIM_VALUE:/=\%"
+call :trim_trailing_backslashes
+set "TARGET_ROOT=%TRIM_VALUE%"
 exit /b 0
 
 :resolve_gemini_target
@@ -496,19 +483,13 @@ set "TARGET_ROOT=%USERPROFILE%\.gemini"
 exit /b 0
 
 :resolve_gemini_env
-set "GEMINI_AGENT_HOME=%GEMINI_CLI_HOME%"
-set "GEMINI_AGENT_HOME=%GEMINI_AGENT_HOME:/=\%"
-:resolve_gemini_trim
-if not defined GEMINI_AGENT_HOME goto :resolve_gemini_trimmed
-if "%GEMINI_AGENT_HOME:~-1%"=="\" (
-  set "GEMINI_AGENT_HOME=%GEMINI_AGENT_HOME:~0,-1%"
-  goto :resolve_gemini_trim
-)
-:resolve_gemini_trimmed
-if not defined GEMINI_AGENT_HOME (
+set "TRIM_VALUE=%GEMINI_CLI_HOME%"
+set "TRIM_VALUE=%TRIM_VALUE:/=\%"
+call :trim_trailing_backslashes
+if not defined TRIM_VALUE (
   set "TARGET_ROOT=\.gemini"
 ) else (
-  set "TARGET_ROOT=%GEMINI_AGENT_HOME%\.gemini"
+  set "TARGET_ROOT=%TRIM_VALUE%\.gemini"
 )
 exit /b 0
 
@@ -527,6 +508,14 @@ exit /b 0
 :resolve_claude_config_dir
 set "TARGET_ROOT=%CLAUDE_CONFIG_DIR%"
 exit /b 0
+
+:trim_trailing_backslashes
+if not defined TRIM_VALUE goto :eof
+if "%TRIM_VALUE:~-1%"=="\" (
+  set "TRIM_VALUE=%TRIM_VALUE:~0,-1%"
+  goto :trim_trailing_backslashes
+)
+goto :eof
 
 :ensure_dir
 if exist "%~1\" exit /b 0
@@ -557,7 +546,7 @@ echo   AGENTS.local.md  written (%LOCAL_BYTES% bytes) (local profile and persona
 exit /b 0
 
 :install_pi_local
-call :warn_pi_override
+call :warn_override %OVERRIDE_WARNING_AGENT%
 if not exist "%SCRIPT_DIR%protocol\AGENTS.local.md" (
   echo   AGENTS.local.md  not present in repo; any existing APPEND_SYSTEM.md at the target is left untouched
   exit /b 0
@@ -604,16 +593,9 @@ for %%F in ("%TARGET_ROOT%\APPEND_SYSTEM.md") do set "APPEND_BYTES=%%~zF"
 echo   APPEND_SYSTEM.md  written (local profile, %APPEND_BYTES% bytes)
 exit /b 0
 
-:warn_pi_override
+:warn_override
 if exist "%TARGET_ROOT%\AGENTS.override.md" if not exist "%TARGET_ROOT%\AGENTS.override.md\" (
-  set "SAY=warning: %TARGET_ROOT%\AGENTS.override.md exists; Pi reads it instead of AGENTS.md in that directory"
-  call :say_err
-)
-exit /b 0
-
-:warn_codex_override
-if exist "%TARGET_ROOT%\AGENTS.override.md" if not exist "%TARGET_ROOT%\AGENTS.override.md\" (
-  set "SAY=warning: %TARGET_ROOT%\AGENTS.override.md exists; Codex reads it instead of AGENTS.md in that directory"
+  set "SAY=warning: %TARGET_ROOT%\AGENTS.override.md exists; %~1 reads it instead of AGENTS.md in that directory"
   call :say_err
 )
 exit /b 0
