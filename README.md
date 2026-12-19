@@ -237,7 +237,7 @@ The installer copies `protocol/AGENTS.local.md` when it exists. When it does not
 
 The installers are small shell and batch scripts, with a PowerShell helper on Windows for the Hermes `SOUL.md`, OpenCode and Codex `AGENTS.md`, and Gemini CLI `GEMINI.md` blocks. They write into your agent's config from this repository. They run from your local clone, make no network requests, and collect no telemetry. They do not install hooks, start background processes, or touch shell profiles and system settings.
 
-Existing skill directories that match a Tenacior skill are replaced; stale entries listed in the manifest are pruned. Other skill directories are left alone. The installer scripts, including the PowerShell helper, are MIT licensed in `LICENSE-CODE`, and the tests in `tests/` cover the paths they write.
+Existing skill directories that match a Tenacior skill are replaced; stale entries listed in the manifest are pruned. Other skill directories are left alone. The installer and test scripts, including the PowerShell helper, are MIT licensed in `LICENSE-CODE`; the tests in `tests/` cover the paths the installers write.
 
 Each agent section under [Agents](#agents) lists what the installer writes for that agent, where its manifest lives, and how to remove it.
 
@@ -275,7 +275,7 @@ The Rigiity handbook at [docs.rigiity.com](https://docs.rigiity.com) is the publ
 Tenacior protocols, created by [Rigiity](https://rigiity.com). Using them implies no affiliation, partnership, endorsement, or responsibility by Rigiity.
 
 - Protocol text and skills: Creative Commons Attribution 4.0 International (CC BY 4.0). See `LICENSE`.
-- Installer scripts: MIT License. See `LICENSE-CODE`.
+- Installer and test scripts: MIT License. See `LICENSE-CODE`.
 - See `NOTICE` for attribution details.
 
 The Rigiity handbook at docs.rigiity.com is Rigiity's documentation and carries its own license.
