@@ -259,6 +259,9 @@ for /d %%D in ("%SCRIPT_DIR%*") do (
   )
 )
 
+if exist "%MANIFEST%\" goto :manifest_write_error
+if exist "%MANIFEST%" dir /a:r "%MANIFEST%" >nul 2>nul
+if exist "%MANIFEST%" if not errorlevel 1 goto :manifest_write_error
 rem Reset errorlevel so a failed manifest redirect is distinguishable from earlier robocopy codes.
 cmd /c exit /b 0
 (for /d %%D in ("%SCRIPT_DIR%*") do if /i not "%%~nxD"==".git" if /i not "%%~nxD"=="protocol" if exist "%%D\SKILL.md" echo %%~nxD) > "%MANIFEST%"
