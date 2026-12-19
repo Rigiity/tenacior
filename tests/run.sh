@@ -814,6 +814,28 @@ run_instruction_block_agent codex "Codex CLI" AGENTS.md Codex 1
 
 run_instruction_block_agent gemini "Gemini CLI" GEMINI.md "Gemini CLI" 0
 
+atomic_repo="$TMP_ROOT/repo-atomic"
+make_repo_copy "$atomic_repo"
+atomic_mode="$TMP_ROOT/atomic-mode"
+mkdir -p "$atomic_mode"
+printf '# My identity\n' > "$atomic_mode/SOUL.md"
+chmod 640 "$atomic_mode/SOUL.md"
+run_install "$atomic_repo" hermes "$atomic_mode"
+[ "$LAST_STATUS" -eq 0 ] || fail "atomic mode install exited $LAST_STATUS: $LAST_OUTPUT"
+soul_mode="$(stat -c '%a' "$atomic_mode/SOUL.md" 2>/dev/null || stat -f '%Lp' "$atomic_mode/SOUL.md")"
+[ "$soul_mode" = "640" ] || fail "SOUL.md mode changed to $soul_mode"
+pass "preserves file mode on block update"
+
+atomic_link="$TMP_ROOT/atomic-symlink"
+mkdir -p "$atomic_link"
+printf '# My identity\n' > "$atomic_link/real.md"
+ln -s real.md "$atomic_link/SOUL.md"
+run_install "$atomic_repo" hermes "$atomic_link"
+[ "$LAST_STATUS" -eq 0 ] || fail "atomic symlink install exited $LAST_STATUS: $LAST_OUTPUT"
+[ -L "$atomic_link/SOUL.md" ] || fail "SOUL.md symlink was replaced"
+assert_contains "$atomic_link/real.md" "<!-- tenacior:start -->"
+pass "preserves symlink target on block update"
+
 copy_nolocal="$TMP_ROOT/repo-nolocal"
 make_repo_copy "$copy_nolocal"
 for agent in devin claude; do

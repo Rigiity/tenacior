@@ -23,7 +23,12 @@ LOCAL_START='<!-- tenacior:local:start -->'
 LOCAL_END='<!-- tenacior:local:end -->'
 
 INSTALL_TMP_DIR=""
+INSTALL_TMP_FILE=""
 cleanup_install_tmp() {
+  if [ -n "$INSTALL_TMP_FILE" ]; then
+    rm -f "$INSTALL_TMP_FILE" || true
+    INSTALL_TMP_FILE=""
+  fi
   if [ -n "$INSTALL_TMP_DIR" ]; then
     rm -rf "${INSTALL_TMP_DIR:?}" || true
     INSTALL_TMP_DIR=""
@@ -197,6 +202,69 @@ trim_trailing_slashes() {
   done
 }
 
+file_mode() {
+  stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1" 2>/dev/null
+}
+
+default_file_mode() {
+  local mask
+  mask="$(umask)"
+  printf '%o\n' $(( 0666 & ~mask ))
+}
+
+# Replaces target through a same-directory temp file so a failed write cannot truncate it.
+replace_file() {
+  local source="$1"
+  local target="$2"
+  local error_message="could not write $target (check permissions, or a read-only flag on the target file)"
+  local dir base mode tmp
+
+  if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; } || { [ -f "$target" ] && [ ! -O "$target" ]; }; then
+    cat "$source" > "$target" || die "$error_message"
+    return 0
+  fi
+  if [ -e "$target" ] && [ ! -w "$target" ]; then
+    die "$error_message"
+  fi
+
+  dir="$(dirname "$target")"
+  base="$(basename "$target")"
+  if ! tmp="$(mktemp "$dir/.$base.tenacior.XXXXXX" 2>/dev/null)"; then
+    cat "$source" > "$target" || die "$error_message"
+    return 0
+  fi
+  INSTALL_TMP_FILE="$tmp"
+
+  if [ -e "$target" ]; then
+    if ! mode="$(file_mode "$target")" || [ -z "$mode" ]; then
+      rm -f "$tmp"
+      INSTALL_TMP_FILE=""
+      cat "$source" > "$target" || die "$error_message"
+      return 0
+    fi
+  else
+    mode="$(default_file_mode)"
+  fi
+
+  if ! cat "$source" > "$tmp"; then
+    rm -f "$tmp"
+    INSTALL_TMP_FILE=""
+    die "$error_message"
+  fi
+  if [ -n "$mode" ] && ! chmod "$mode" "$tmp" 2>/dev/null; then
+    rm -f "$tmp"
+    INSTALL_TMP_FILE=""
+    cat "$source" > "$target" || die "$error_message"
+    return 0
+  fi
+  if ! mv -f "$tmp" "$target"; then
+    rm -f "$tmp"
+    INSTALL_TMP_FILE=""
+    die "$error_message"
+  fi
+  INSTALL_TMP_FILE=""
+}
+
 default_target() {
   case "$AGENT_KEY" in
     devin)
@@ -351,10 +419,13 @@ install_pi_local() {
       return 0
     fi
   fi
+  INSTALL_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tenacior-pi.XXXXXX")" || die "could not create a temporary directory for the Pi APPEND_SYSTEM.md update"
+  local work="$INSTALL_TMP_DIR/APPEND_SYSTEM.md"
   {
     printf '%s\n' "$PI_APPEND_HEADER"
     cat "$LOCAL_SRC"
-  } > "$append_md" || die "could not write $append_md (check permissions, or a read-only flag on the target file)"
+  } > "$work" || die "could not prepare the updated $append_md"
+  replace_file "$work" "$append_md"
   echo "  APPEND_SYSTEM.md  written (local profile, $(wc -c < "$append_md") bytes)"
 }
 
@@ -506,7 +577,7 @@ update_block_file() {
     mv "$next" "$work" || die "could not prepare the updated $file"
   fi
 
-  cat "$work" > "$file" || die "could not write $file (check permissions, or a read-only flag on the target file)"
+  replace_file "$work" "$file"
   echo "  $display  Tenacior protocol block $protocol_action"
   if [ -n "$local_action" ]; then
     echo "  $display  local profile block $local_action"
