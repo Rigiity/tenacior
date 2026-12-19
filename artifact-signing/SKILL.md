@@ -30,3 +30,4 @@ Findings follow the same rigor as `review`: impact and reproduction. If a releas
 ## Next in the chain
 
 - Verification failed or a signature looks wrong? Report the finding per the skill above, and a suspected supply-chain compromise goes to `incident-response`.
+- Publishing the signed release on a Git hoster? Invoke `git-hosting`, then `github` or `gitlab` for the hoster's release command.

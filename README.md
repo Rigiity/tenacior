@@ -63,7 +63,7 @@ Tenacior gives the agent a fixed workflow with gates between stages. At the star
 4. **Verify** with `writing-tests`, `rotten-tests`, and `mutation-checks`: new or edited tests must prove real behavior and catch deliberate breakage.
 5. **Report**: close with a completion report covering definition of done, todo status, behavior, and correctness.
 
-Other skills cover debugging, refactoring, project setup, licensing, dependencies, security, incidents, commits, artifact signing, and more. The always-on rules live in `protocol/AGENTS.md`, the skill index in `tenacior/SKILL.md`, and each skill in its own directory.
+Other skills cover debugging, refactoring, project setup, licensing, dependencies, security, incidents, commits, Git hosting, artifact signing, and more. The always-on rules live in `protocol/AGENTS.md`, the skill index in `tenacior/SKILL.md`, and each skill in its own directory.
 
 Plans and reports scale with the size of the change; the gates apply either way. A direct instruction from you outranks the defaults, so you can adjust the process in the moment. The workflow is carried by instructions the agent reads, so its reliability depends on the model and on your attention. See [Keeping agent attention](#keeping-agent-attention) for the interrupt practice.
 

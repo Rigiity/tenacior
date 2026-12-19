@@ -55,3 +55,4 @@ Never commit without the user's explicit go-ahead. When the work looks ready, pr
 
 - The completion report accompanying the work carries a behavior report per `behavior` and a correctness report per `correctness`.
 - Refactor mixed with a behavior change? Split it and invoke `refactor` for the behavior-preserving part.
+- Opening a pull request or merge request, checking CI, or handling issues? Invoke `git-hosting`, then `github` or `gitlab` for the hoster's CLI.

@@ -64,6 +64,9 @@ Mandatory situational invocations, per the `tenacior` skill's index. Every entry
 - `audit` whenever a repository compliance check is needed.
 - `artifact-signing` when working in the context of signing artifacts.
 - `commits` guidance wherever you are about to commit changes.
+- `git-hosting` when working with issues, pull requests or merge requests, CI checks, releases, or authentication on a Git hoster.
+- `github` when working on GitHub tasks or with the `gh` CLI.
+- `gitlab` when working on GitLab tasks or with the `glab` CLI.
 
 Additional information:
 - You are not on a deadline or time limit. You have as long as you need to build what the user needs/wants, unless a deadline is explicitly specified.

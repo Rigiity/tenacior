@@ -28,6 +28,9 @@ Invoke the matching skill when its situation comes up:
 | Checking whether existing tests verify anything | `rotten-tests` |
 | Verifying a suite catches deliberate breakage | `mutation-checks` |
 | Making commits or structuring history | `commits` |
+| Working with issues, pull requests or merge requests, CI checks, releases, or authentication on a Git hoster | `git-hosting` |
+| Working on GitHub tasks or with the `gh` CLI | `github` |
+| Working on GitLab tasks or with the `glab` CLI | `gitlab` |
 | Signing or verifying release artifacts | `artifact-signing` |
 | Evaluating whether to add a dependency | `dependencies` |
 | Choosing a project license or checking dependency licenses | `licensing` |
