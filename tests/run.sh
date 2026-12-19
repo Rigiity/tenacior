@@ -103,6 +103,286 @@ run_install_home() {
   LAST_STATUS="$status"
 }
 
+run_block_agent_install() {
+  local agent="$1"
+  local use_home="$2"
+  local repo="$3"
+  local target="$4"
+  if [ "$use_home" -eq 1 ]; then
+    local home="${target}-home"
+    mkdir -p "$home"
+    run_install_home "$repo" "$home" "$agent" "$target"
+  else
+    run_install "$repo" "$agent" "$target"
+  fi
+}
+
+block_agent_skills() {
+  local use_home="$1"
+  local target="$2"
+  if [ "$use_home" -eq 1 ]; then
+    printf '%s/.agents/skills\n' "${target}-home"
+  else
+    printf '%s/skills\n' "$target"
+  fi
+}
+
+run_instruction_block_agent() {
+  local agent="$1"
+  local banner="$2"
+  local file="$3"
+  local error_name="$4"
+  local use_home="$5"
+  local repo_main="$TMP_ROOT/repo-$agent"
+  local repo_profile="$TMP_ROOT/repo-$agent-profile"
+  local repo_nolocal="$TMP_ROOT/repo-$agent-nolocal"
+  local target skills rules_line block_line local_end_line after_line out status
+
+  make_repo_copy "$repo_main"
+  target="$TMP_ROOT/$agent"
+  run_block_agent_install "$agent" "$use_home" "$repo_main" "$target"
+  [ "$LAST_STATUS" -eq 0 ] || fail "$agent install exited $LAST_STATUS: $LAST_OUTPUT"
+  grep -qF "agent:  $banner" <<< "$LAST_OUTPUT" || fail "$agent banner missing"
+  if [ "$use_home" -eq 1 ]; then
+    grep -qF "skills: $(block_agent_skills "$use_home" "$target")" <<< "$LAST_OUTPUT" || fail "$agent skills line missing"
+  fi
+  grep -qF "$file  Tenacior protocol block added" <<< "$LAST_OUTPUT" || fail "$agent protocol block message missing"
+  grep -qF "not present in repo; any existing local profile block in $file is left untouched" <<< "$LAST_OUTPUT" || fail "$agent missing-local message missing"
+  skills="$(block_agent_skills "$use_home" "$target")"
+  assert_file "$target/$file"
+  assert_no_file "$target/AGENTS.local.md"
+  assert_no_file "$target/CLAUDE.md"
+  if [ "$file" != "AGENTS.md" ]; then
+    assert_no_file "$target/AGENTS.md"
+  fi
+  if [ "$use_home" -eq 1 ]; then
+    assert_no_file "$target/skills"
+  fi
+  assert_file "$skills/tenacior/SKILL.md"
+  assert_file "$skills/.tenacior-managed"
+  assert_contains "$target/$file" "<!-- tenacior:start -->"
+  assert_contains "$target/$file" "<!-- tenacior:end -->"
+  assert_contains "$target/$file" "Mandatory workflow, in order:"
+  assert_not_contains "$target/$file" "<!-- tenacior:local:start -->"
+  assert_line_count "$target/$file" "<!-- tenacior:start -->" 1
+  assert_line_count "$target/$file" "<!-- tenacior:end -->" 1
+  assert_first_line "$target/$file" "<!-- tenacior:start -->"
+  pass "$agent fresh install"
+
+  target="$TMP_ROOT/$agent-empty"
+  mkdir -p "$target"
+  : > "$target/$file"
+  run_block_agent_install "$agent" "$use_home" "$repo_main" "$target"
+  [ "$LAST_STATUS" -eq 0 ] || fail "$agent empty $file exited $LAST_STATUS: $LAST_OUTPUT"
+  assert_first_line "$target/$file" "<!-- tenacior:start -->"
+  assert_contains "$target/$file" "Mandatory workflow, in order:"
+  assert_line_count "$target/$file" "<!-- tenacior:start -->" 1
+  pass "$agent writes blocks into empty $file"
+
+  make_repo_copy "$repo_profile"
+  add_local_profile "$repo_profile" "unique $agent profile marker"
+  target="$TMP_ROOT/$agent-profile"
+  run_block_agent_install "$agent" "$use_home" "$repo_profile" "$target"
+  [ "$LAST_STATUS" -eq 0 ] || fail "$agent profile install exited $LAST_STATUS: $LAST_OUTPUT"
+  grep -qF "$file  local profile block added" <<< "$LAST_OUTPUT" || fail "$agent local profile block message missing"
+  assert_file "$target/$file"
+  assert_no_file "$target/AGENTS.local.md"
+  assert_contains "$target/$file" "unique $agent profile marker"
+  assert_contains "$target/$file" "<!-- tenacior:local:start -->"
+  assert_contains "$target/$file" "<!-- tenacior:local:end -->"
+  assert_line_count "$target/$file" "unique $agent profile marker" 1
+  add_local_profile "$repo_profile" "updated $agent profile marker"
+  run_block_agent_install "$agent" "$use_home" "$repo_profile" "$target"
+  [ "$LAST_STATUS" -eq 0 ] || fail "$agent profile update exited $LAST_STATUS: $LAST_OUTPUT"
+  grep -qF "$file  local profile block updated" <<< "$LAST_OUTPUT" || fail "$agent local profile update message missing"
+  assert_contains "$target/$file" "updated $agent profile marker"
+  assert_not_contains "$target/$file" "unique $agent profile marker"
+  assert_line_count "$target/$file" "updated $agent profile marker" 1
+  assert_line_count "$target/$file" "<!-- tenacior:local:start -->" 1
+  pass "$agent writes and updates local profile block in $file"
+
+  target="$TMP_ROOT/$agent-existing"
+  mkdir -p "$target"
+  printf '# My rules\n\nStay calm.\n' > "$target/$file"
+  run_block_agent_install "$agent" "$use_home" "$repo_profile" "$target"
+  [ "$LAST_STATUS" -eq 0 ] || fail "$agent existing install exited $LAST_STATUS: $LAST_OUTPUT"
+  assert_contains "$target/$file" "# My rules"
+  assert_contains "$target/$file" "Stay calm."
+  assert_contains "$target/$file" "updated $agent profile marker"
+  assert_line_count "$target/$file" "<!-- tenacior:start -->" 1
+  rules_line="$(grep -nF '# My rules' "$target/$file" | cut -d: -f1)"
+  block_line="$(grep -nF '<!-- tenacior:start -->' "$target/$file" | cut -d: -f1)"
+  [ "$rules_line" -lt "$block_line" ] || fail "$agent protocol block was not appended after existing content"
+  printf '\n# After block\nkeep after\n' >> "$target/$file"
+  run_block_agent_install "$agent" "$use_home" "$repo_profile" "$target"
+  [ "$LAST_STATUS" -eq 0 ] || fail "$agent second install exited $LAST_STATUS: $LAST_OUTPUT"
+  assert_line_count "$target/$file" "<!-- tenacior:start -->" 1
+  assert_line_count "$target/$file" "<!-- tenacior:end -->" 1
+  assert_line_count "$target/$file" "<!-- tenacior:local:start -->" 1
+  assert_line_count "$target/$file" "<!-- tenacior:local:end -->" 1
+  assert_line_count "$target/$file" "updated $agent profile marker" 1
+  assert_line_count "$target/$file" "Mandatory workflow, in order:" 1
+  assert_contains "$target/$file" "# My rules"
+  assert_contains "$target/$file" "keep after"
+  local_end_line="$(grep -nF '<!-- tenacior:local:end -->' "$target/$file" | cut -d: -f1)"
+  after_line="$(grep -nF 'keep after' "$target/$file" | cut -d: -f1)"
+  [ "$local_end_line" -lt "$after_line" ] || fail "$agent block was not replaced in place"
+  grep -qF "$file  Tenacior protocol block updated" <<< "$LAST_OUTPUT" || fail "$agent update message missing"
+  grep -qF "$file  local profile block updated" <<< "$LAST_OUTPUT" || fail "$agent local update message missing"
+  pass "$agent preserves existing $file and updates blocks in place"
+
+  make_repo_copy "$repo_nolocal"
+  target="$TMP_ROOT/$agent-nolocal"
+  run_block_agent_install "$agent" "$use_home" "$repo_profile" "$target"
+  [ "$LAST_STATUS" -eq 0 ] || fail "$agent nolocal seed exited $LAST_STATUS: $LAST_OUTPUT"
+  run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+  [ "$LAST_STATUS" -eq 0 ] || fail "$agent nolocal install exited $LAST_STATUS: $LAST_OUTPUT"
+  grep -qF "not present in repo; any existing local profile block in $file is left untouched" <<< "$LAST_OUTPUT" || fail "$agent nolocal message missing"
+  assert_contains "$target/$file" "updated $agent profile marker"
+  assert_line_count "$target/$file" "<!-- tenacior:local:start -->" 1
+  assert_line_count "$target/$file" "<!-- tenacior:start -->" 1
+  pass "$agent missing local profile leaves existing local block untouched"
+
+  target="$TMP_ROOT/$agent-orphan"
+  mkdir -p "$target"
+  printf '<!-- tenacior:start -->\n' > "$target/$file"
+  run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+  [ "$LAST_STATUS" -ne 0 ] || fail "$agent orphan start marker should fail"
+  grep -qF "Tenacior protocol start marker but no end marker" <<< "$LAST_OUTPUT" || fail "$agent orphan start error missing"
+  assert_not_contains "$target/$file" "Mandatory workflow, in order:"
+  printf '<!-- tenacior:end -->\n' > "$target/$file"
+  run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+  [ "$LAST_STATUS" -ne 0 ] || fail "$agent orphan end marker should fail"
+  grep -qF "Tenacior protocol end marker but no start marker" <<< "$LAST_OUTPUT" || fail "$agent orphan end error missing"
+  printf '<!-- tenacior:end -->\n<!-- tenacior:start -->\n' > "$target/$file"
+  run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+  [ "$LAST_STATUS" -ne 0 ] || fail "$agent end-before-start should fail"
+  grep -qF "end marker before the start marker" <<< "$LAST_OUTPUT" || fail "$agent end-before-start error missing"
+  printf '# Rules\n<!-- tenacior:local:start -->\n' > "$target/$file"
+  run_block_agent_install "$agent" "$use_home" "$repo_profile" "$target"
+  [ "$LAST_STATUS" -ne 0 ] || fail "$agent local orphan marker should fail"
+  grep -qF "Tenacior local profile start marker but no end marker" <<< "$LAST_OUTPUT" || fail "$agent local orphan error missing"
+  printf '# Rules\nfoo <!-- tenacior:start --> bar\nbaz <!-- tenacior:end --> qux\n' > "$target/$file"
+  run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+  [ "$LAST_STATUS" -ne 0 ] || fail "$agent inline markers should fail"
+  grep -qF "markers are on their own lines" <<< "$LAST_OUTPUT" || fail "$agent inline marker error missing"
+  printf '<!-- tenacior:start -->\nold content\n<!-- tenacior:end --> trailing\nkeep tail\n' > "$target/$file"
+  run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+  [ "$LAST_STATUS" -ne 0 ] || fail "$agent trailing end marker should fail"
+  grep -qF "markers are on their own lines" <<< "$LAST_OUTPUT" || fail "$agent trailing end marker error missing"
+  assert_contains "$target/$file" "old content"
+  assert_contains "$target/$file" "keep tail"
+  pass "$agent marker errors"
+
+  target="$TMP_ROOT/$agent-context-dir"
+  mkdir -p "$target/$file"
+  run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+  [ "$LAST_STATUS" -ne 0 ] || fail "$agent $file directory should fail"
+  grep -qF "is a directory; $error_name expects $file to be a file" <<< "$LAST_OUTPUT" || fail "$agent $file directory error missing"
+  [ -d "$target/$file" ] || fail "$agent $file directory was modified"
+  assert_no_file "$(block_agent_skills "$use_home" "$target")"
+  pass "$agent $file directory error"
+
+  if command -v mkfifo >/dev/null 2>&1; then
+    target="$TMP_ROOT/$agent-fifo"
+    mkdir -p "$target"
+    mkfifo "$target/$file"
+    run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+    [ "$LAST_STATUS" -ne 0 ] || fail "$agent $file non-regular file should fail"
+    grep -qF "exists but is not a regular file; $error_name expects $file to be a file" <<< "$LAST_OUTPUT" || fail "$agent $file non-regular file error missing"
+    rm -f "$target/$file"
+    pass "$agent $file non-regular file error"
+  fi
+
+  if [ "$(id -u)" -ne 0 ]; then
+    target="$TMP_ROOT/$agent-readonly"
+    mkdir -p "$target"
+    printf '# My rules\n' > "$target/$file"
+    chmod 444 "$target/$file"
+    run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+    chmod 644 "$target/$file"
+    [ "$LAST_STATUS" -ne 0 ] || fail "$agent read-only $file should fail"
+    grep -qF "could not write" <<< "$LAST_OUTPUT" || fail "$agent read-only error missing"
+    assert_not_contains "$target/$file" "<!-- tenacior:start -->"
+    pass "$agent read-only $file error"
+  fi
+
+  target="$TMP_ROOT/$agent-crlf"
+  mkdir -p "$target"
+  printf '# My rules\n' > "$target/$file"
+  run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+  [ "$LAST_STATUS" -eq 0 ] || fail "$agent crlf seed exited $LAST_STATUS: $LAST_OUTPUT"
+  awk '{printf "%s\r\n", $0}' "$target/$file" > "$target/$file.crlf"
+  mv "$target/$file.crlf" "$target/$file"
+  printf '# After\r\n' >> "$target/$file"
+  run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+  [ "$LAST_STATUS" -eq 0 ] || fail "$agent crlf update exited $LAST_STATUS: $LAST_OUTPUT"
+  assert_line_count "$target/$file" "<!-- tenacior:start -->" 1
+  assert_line_count "$target/$file" "<!-- tenacior:end -->" 1
+  assert_contains "$target/$file" "# After"
+  assert_contains "$target/$file" "Mandatory workflow, in order:"
+  pass "$agent updates CRLF $file blocks"
+
+  target="$TMP_ROOT/$agent with space"
+  mkdir -p "$target"
+  run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+  [ "$LAST_STATUS" -eq 0 ] || fail "$agent space path exited $LAST_STATUS: $LAST_OUTPUT"
+  assert_contains "$target/$file" "<!-- tenacior:start -->"
+  assert_file "$(block_agent_skills "$use_home" "$target")/tenacior/SKILL.md"
+  pass "$agent target path with spaces"
+
+  if [ "$agent" = "codex" ]; then
+    target="$TMP_ROOT/$agent-override"
+    mkdir -p "$target"
+    printf 'my override\n' > "$target/AGENTS.override.md"
+    run_block_agent_install "$agent" "$use_home" "$repo_nolocal" "$target"
+    [ "$LAST_STATUS" -eq 0 ] || fail "$agent override exited $LAST_STATUS: $LAST_OUTPUT"
+    grep -qF "AGENTS.override.md exists; Codex reads it instead of AGENTS.md" <<< "$LAST_OUTPUT" || fail "$agent override warning missing"
+    assert_contains "$target/AGENTS.override.md" "my override"
+    assert_file "$target/AGENTS.md"
+    assert_contains "$target/AGENTS.md" "<!-- tenacior:start -->"
+    pass "$agent AGENTS.override.md warning"
+
+    target="$TMP_ROOT/$agent-no-home"
+    set +e
+    out="$(env -u HOME -u CODEX_HOME "$repo_nolocal/install.sh" codex "$target" 2>&1)"
+    status=$?
+    set -e
+    [ "$status" -ne 0 ] || fail "codex without HOME should fail"
+    grep -qF "cannot resolve the Codex skills directory" <<< "$out" || fail "codex missing HOME skills error missing"
+    assert_no_file "$target/AGENTS.md"
+
+    set +e
+    out="$(env -u HOME -u CODEX_HOME "$repo_nolocal/install.sh" codex 2>&1)"
+    status=$?
+    set -e
+    [ "$status" -ne 0 ] || fail "codex default target without HOME should fail"
+    grep -qF "cannot resolve the default target for Codex CLI" <<< "$out" || fail "codex default target error missing"
+    pass "codex HOME errors"
+  fi
+
+  if [ "$agent" = "gemini" ]; then
+    target="$TMP_ROOT/$agent-no-home"
+    set +e
+    out="$(env -u HOME -u GEMINI_CLI_HOME "$repo_nolocal/install.sh" gemini "$target" 2>&1)"
+    status=$?
+    set -e
+    [ "$status" -eq 0 ] || fail "gemini explicit target without HOME exited $status: $out"
+    assert_first_line "$target/GEMINI.md" "<!-- tenacior:start -->"
+    assert_file "$target/skills/tenacior/SKILL.md"
+
+    set +e
+    out="$(env -u HOME -u GEMINI_CLI_HOME "$repo_nolocal/install.sh" gemini 2>&1)"
+    status=$?
+    set -e
+    [ "$status" -ne 0 ] || fail "gemini default target without HOME should fail"
+    grep -qF "cannot resolve the default target for Gemini CLI" <<< "$out" || fail "gemini default target error missing"
+    pass "gemini HOME errors"
+  fi
+
+  return 0
+}
+
 run_install "$REPO_ROOT" --help
 [ "$LAST_STATUS" -eq 0 ] || fail "--help exited $LAST_STATUS"
 grep -qF "Usage: install.sh" <<< "$LAST_OUTPUT" || fail "help missing usage"
@@ -491,626 +771,11 @@ assert_contains "$hermes_space/SOUL.md" "<!-- tenacior:start -->"
 assert_file "$hermes_space/skills/tenacior/SKILL.md"
 pass "hermes target path with spaces"
 
-copy="$TMP_ROOT/repo-opencode"
-make_repo_copy "$copy"
-opencode="$TMP_ROOT/opencode"
-run_install "$copy" opencode "$opencode"
-[ "$LAST_STATUS" -eq 0 ] || fail "opencode install exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "agent:  OpenCode" <<< "$LAST_OUTPUT" || fail "opencode banner missing"
-grep -qF "AGENTS.md  Tenacior protocol block added" <<< "$LAST_OUTPUT" || fail "opencode protocol block message missing"
-grep -qF "not present in repo; any existing local profile block in AGENTS.md is left untouched" <<< "$LAST_OUTPUT" || fail "opencode missing-local message missing"
-assert_file "$opencode/AGENTS.md"
-assert_no_file "$opencode/AGENTS.local.md"
-assert_no_file "$opencode/CLAUDE.md"
-assert_file "$opencode/skills/tenacior/SKILL.md"
-assert_file "$opencode/skills/.tenacior-managed"
-assert_contains "$opencode/AGENTS.md" "<!-- tenacior:start -->"
-assert_contains "$opencode/AGENTS.md" "<!-- tenacior:end -->"
-assert_contains "$opencode/AGENTS.md" "Mandatory workflow, in order:"
-assert_not_contains "$opencode/AGENTS.md" "<!-- tenacior:local:start -->"
-assert_line_count "$opencode/AGENTS.md" "<!-- tenacior:start -->" 1
-assert_line_count "$opencode/AGENTS.md" "<!-- tenacior:end -->" 1
-assert_first_line "$opencode/AGENTS.md" "<!-- tenacior:start -->"
-pass "opencode fresh install"
+run_instruction_block_agent opencode OpenCode AGENTS.md OpenCode 0
 
-opencode_empty="$TMP_ROOT/opencode-empty"
-mkdir -p "$opencode_empty"
-: > "$opencode_empty/AGENTS.md"
-run_install "$copy" opencode "$opencode_empty"
-[ "$LAST_STATUS" -eq 0 ] || fail "opencode empty AGENTS.md exited $LAST_STATUS: $LAST_OUTPUT"
-assert_first_line "$opencode_empty/AGENTS.md" "<!-- tenacior:start -->"
-assert_contains "$opencode_empty/AGENTS.md" "Mandatory workflow, in order:"
-assert_line_count "$opencode_empty/AGENTS.md" "<!-- tenacior:start -->" 1
-pass "opencode writes blocks into empty AGENTS.md"
+run_instruction_block_agent codex "Codex CLI" AGENTS.md Codex 1
 
-copy="$TMP_ROOT/repo-opencode-profile"
-make_repo_copy "$copy"
-add_local_profile "$copy" "unique opencode profile marker"
-opencode_profile="$TMP_ROOT/opencode-profile"
-run_install "$copy" opencode "$opencode_profile"
-[ "$LAST_STATUS" -eq 0 ] || fail "opencode profile install exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "AGENTS.md  local profile block added" <<< "$LAST_OUTPUT" || fail "opencode local profile block message missing"
-assert_file "$opencode_profile/AGENTS.md"
-assert_no_file "$opencode_profile/AGENTS.local.md"
-assert_contains "$opencode_profile/AGENTS.md" "unique opencode profile marker"
-assert_contains "$opencode_profile/AGENTS.md" "<!-- tenacior:local:start -->"
-assert_contains "$opencode_profile/AGENTS.md" "<!-- tenacior:local:end -->"
-assert_line_count "$opencode_profile/AGENTS.md" "unique opencode profile marker" 1
-add_local_profile "$copy" "updated opencode profile marker"
-run_install "$copy" opencode "$opencode_profile"
-[ "$LAST_STATUS" -eq 0 ] || fail "opencode profile update exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "AGENTS.md  local profile block updated" <<< "$LAST_OUTPUT" || fail "opencode local profile update message missing"
-assert_contains "$opencode_profile/AGENTS.md" "updated opencode profile marker"
-assert_not_contains "$opencode_profile/AGENTS.md" "unique opencode profile marker"
-assert_line_count "$opencode_profile/AGENTS.md" "updated opencode profile marker" 1
-assert_line_count "$opencode_profile/AGENTS.md" "<!-- tenacior:local:start -->" 1
-pass "opencode writes and updates local profile block in AGENTS.md"
-
-opencode_existing="$TMP_ROOT/opencode-existing"
-mkdir -p "$opencode_existing"
-printf '# My rules\n\nStay calm.\n' > "$opencode_existing/AGENTS.md"
-run_install "$copy" opencode "$opencode_existing"
-[ "$LAST_STATUS" -eq 0 ] || fail "opencode existing install exited $LAST_STATUS: $LAST_OUTPUT"
-assert_contains "$opencode_existing/AGENTS.md" "# My rules"
-assert_contains "$opencode_existing/AGENTS.md" "Stay calm."
-assert_contains "$opencode_existing/AGENTS.md" "updated opencode profile marker"
-assert_line_count "$opencode_existing/AGENTS.md" "<!-- tenacior:start -->" 1
-rules_line="$(grep -nF '# My rules' "$opencode_existing/AGENTS.md" | cut -d: -f1)"
-block_line="$(grep -nF '<!-- tenacior:start -->' "$opencode_existing/AGENTS.md" | cut -d: -f1)"
-[ "$rules_line" -lt "$block_line" ] || fail "opencode protocol block was not appended after existing content"
-printf '\n# After block\nkeep after\n' >> "$opencode_existing/AGENTS.md"
-run_install "$copy" opencode "$opencode_existing"
-[ "$LAST_STATUS" -eq 0 ] || fail "opencode second install exited $LAST_STATUS: $LAST_OUTPUT"
-assert_line_count "$opencode_existing/AGENTS.md" "<!-- tenacior:start -->" 1
-assert_line_count "$opencode_existing/AGENTS.md" "<!-- tenacior:end -->" 1
-assert_line_count "$opencode_existing/AGENTS.md" "<!-- tenacior:local:start -->" 1
-assert_line_count "$opencode_existing/AGENTS.md" "<!-- tenacior:local:end -->" 1
-assert_line_count "$opencode_existing/AGENTS.md" "updated opencode profile marker" 1
-assert_line_count "$opencode_existing/AGENTS.md" "Mandatory workflow, in order:" 1
-assert_contains "$opencode_existing/AGENTS.md" "# My rules"
-assert_contains "$opencode_existing/AGENTS.md" "keep after"
-local_end_line="$(grep -nF '<!-- tenacior:local:end -->' "$opencode_existing/AGENTS.md" | cut -d: -f1)"
-after_line="$(grep -nF 'keep after' "$opencode_existing/AGENTS.md" | cut -d: -f1)"
-[ "$local_end_line" -lt "$after_line" ] || fail "opencode block was not replaced in place"
-grep -qF "AGENTS.md  Tenacior protocol block updated" <<< "$LAST_OUTPUT" || fail "opencode update message missing"
-grep -qF "AGENTS.md  local profile block updated" <<< "$LAST_OUTPUT" || fail "opencode local update message missing"
-pass "opencode preserves existing AGENTS.md and updates blocks in place"
-
-copy_opencode_nolocal="$TMP_ROOT/repo-opencode-nolocal"
-make_repo_copy "$copy_opencode_nolocal"
-opencode_nolocal="$TMP_ROOT/opencode-nolocal"
-run_install "$copy" opencode "$opencode_nolocal"
-[ "$LAST_STATUS" -eq 0 ] || fail "opencode nolocal seed exited $LAST_STATUS: $LAST_OUTPUT"
-run_install "$copy_opencode_nolocal" opencode "$opencode_nolocal"
-[ "$LAST_STATUS" -eq 0 ] || fail "opencode nolocal install exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "not present in repo; any existing local profile block in AGENTS.md is left untouched" <<< "$LAST_OUTPUT" || fail "opencode nolocal message missing"
-assert_contains "$opencode_nolocal/AGENTS.md" "updated opencode profile marker"
-assert_line_count "$opencode_nolocal/AGENTS.md" "<!-- tenacior:local:start -->" 1
-assert_line_count "$opencode_nolocal/AGENTS.md" "<!-- tenacior:start -->" 1
-pass "opencode missing local profile leaves existing local block untouched"
-
-opencode_orphan="$TMP_ROOT/opencode-orphan"
-mkdir -p "$opencode_orphan"
-printf '<!-- tenacior:start -->\n' > "$opencode_orphan/AGENTS.md"
-run_install "$copy_opencode_nolocal" opencode "$opencode_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "opencode orphan start marker should fail"
-grep -qF "Tenacior protocol start marker but no end marker" <<< "$LAST_OUTPUT" || fail "opencode orphan start error missing"
-assert_not_contains "$opencode_orphan/AGENTS.md" "Mandatory workflow, in order:"
-printf '<!-- tenacior:end -->\n' > "$opencode_orphan/AGENTS.md"
-run_install "$copy_opencode_nolocal" opencode "$opencode_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "opencode orphan end marker should fail"
-grep -qF "Tenacior protocol end marker but no start marker" <<< "$LAST_OUTPUT" || fail "opencode orphan end error missing"
-printf '<!-- tenacior:end -->\n<!-- tenacior:start -->\n' > "$opencode_orphan/AGENTS.md"
-run_install "$copy_opencode_nolocal" opencode "$opencode_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "opencode end-before-start should fail"
-grep -qF "end marker before the start marker" <<< "$LAST_OUTPUT" || fail "opencode end-before-start error missing"
-printf '# Rules\n<!-- tenacior:local:start -->\n' > "$opencode_orphan/AGENTS.md"
-run_install "$copy" opencode "$opencode_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "opencode local orphan marker should fail"
-grep -qF "Tenacior local profile start marker but no end marker" <<< "$LAST_OUTPUT" || fail "opencode local orphan error missing"
-printf '# Rules\nfoo <!-- tenacior:start --> bar\nbaz <!-- tenacior:end --> qux\n' > "$opencode_orphan/AGENTS.md"
-run_install "$copy_opencode_nolocal" opencode "$opencode_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "opencode inline markers should fail"
-grep -qF "markers are on their own lines" <<< "$LAST_OUTPUT" || fail "opencode inline marker error missing"
-printf '<!-- tenacior:start -->\nold content\n<!-- tenacior:end --> trailing\nkeep tail\n' > "$opencode_orphan/AGENTS.md"
-run_install "$copy_opencode_nolocal" opencode "$opencode_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "opencode trailing end marker should fail"
-grep -qF "markers are on their own lines" <<< "$LAST_OUTPUT" || fail "opencode trailing end marker error missing"
-assert_contains "$opencode_orphan/AGENTS.md" "old content"
-assert_contains "$opencode_orphan/AGENTS.md" "keep tail"
-pass "opencode marker errors"
-
-opencode_dir="$TMP_ROOT/opencode-agents-dir"
-mkdir -p "$opencode_dir/AGENTS.md"
-run_install "$copy_opencode_nolocal" opencode "$opencode_dir"
-[ "$LAST_STATUS" -ne 0 ] || fail "opencode AGENTS.md directory should fail"
-grep -qF "is a directory; OpenCode expects AGENTS.md to be a file" <<< "$LAST_OUTPUT" || fail "opencode AGENTS.md directory error missing"
-[ -d "$opencode_dir/AGENTS.md" ] || fail "opencode AGENTS.md directory was modified"
-assert_no_file "$opencode_dir/skills"
-pass "opencode AGENTS.md directory error"
-
-if command -v mkfifo >/dev/null 2>&1; then
-  opencode_fifo="$TMP_ROOT/opencode-fifo"
-  mkdir -p "$opencode_fifo"
-  mkfifo "$opencode_fifo/AGENTS.md"
-  run_install "$copy_opencode_nolocal" opencode "$opencode_fifo"
-  [ "$LAST_STATUS" -ne 0 ] || fail "opencode AGENTS.md non-regular file should fail"
-  grep -qF "exists but is not a regular file; OpenCode expects AGENTS.md to be a file" <<< "$LAST_OUTPUT" || fail "opencode AGENTS.md non-regular file error missing"
-  rm -f "$opencode_fifo/AGENTS.md"
-  pass "opencode AGENTS.md non-regular file error"
-fi
-
-if [ "$(id -u)" -ne 0 ]; then
-  opencode_ro="$TMP_ROOT/opencode-readonly"
-  mkdir -p "$opencode_ro"
-  printf '# My rules\n' > "$opencode_ro/AGENTS.md"
-  chmod 444 "$opencode_ro/AGENTS.md"
-  run_install "$copy_opencode_nolocal" opencode "$opencode_ro"
-  chmod 644 "$opencode_ro/AGENTS.md"
-  [ "$LAST_STATUS" -ne 0 ] || fail "opencode read-only AGENTS.md should fail"
-  grep -qF "could not write" <<< "$LAST_OUTPUT" || fail "opencode read-only error missing"
-  assert_not_contains "$opencode_ro/AGENTS.md" "<!-- tenacior:start -->"
-  pass "opencode read-only AGENTS.md error"
-fi
-
-opencode_crlf="$TMP_ROOT/opencode-crlf"
-mkdir -p "$opencode_crlf"
-printf '# My rules\n' > "$opencode_crlf/AGENTS.md"
-run_install "$copy_opencode_nolocal" opencode "$opencode_crlf"
-[ "$LAST_STATUS" -eq 0 ] || fail "opencode crlf seed exited $LAST_STATUS: $LAST_OUTPUT"
-awk '{printf "%s\r\n", $0}' "$opencode_crlf/AGENTS.md" > "$opencode_crlf/AGENTS.crlf"
-mv "$opencode_crlf/AGENTS.crlf" "$opencode_crlf/AGENTS.md"
-printf '# After\r\n' >> "$opencode_crlf/AGENTS.md"
-run_install "$copy_opencode_nolocal" opencode "$opencode_crlf"
-[ "$LAST_STATUS" -eq 0 ] || fail "opencode crlf update exited $LAST_STATUS: $LAST_OUTPUT"
-assert_line_count "$opencode_crlf/AGENTS.md" "<!-- tenacior:start -->" 1
-assert_line_count "$opencode_crlf/AGENTS.md" "<!-- tenacior:end -->" 1
-assert_contains "$opencode_crlf/AGENTS.md" "# After"
-assert_contains "$opencode_crlf/AGENTS.md" "Mandatory workflow, in order:"
-pass "opencode updates CRLF AGENTS.md blocks"
-
-opencode_space="$TMP_ROOT/opencode with space"
-mkdir -p "$opencode_space"
-run_install "$copy_opencode_nolocal" opencode "$opencode_space"
-[ "$LAST_STATUS" -eq 0 ] || fail "opencode space path exited $LAST_STATUS: $LAST_OUTPUT"
-assert_contains "$opencode_space/AGENTS.md" "<!-- tenacior:start -->"
-assert_file "$opencode_space/skills/tenacior/SKILL.md"
-pass "opencode target path with spaces"
-
-copy="$TMP_ROOT/repo-codex"
-make_repo_copy "$copy"
-codex_home="$TMP_ROOT/codex-home"
-mkdir -p "$codex_home"
-codex="$TMP_ROOT/codex"
-run_install_home "$copy" "$codex_home" codex "$codex"
-[ "$LAST_STATUS" -eq 0 ] || fail "codex install exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "agent:  Codex CLI" <<< "$LAST_OUTPUT" || fail "codex banner missing"
-grep -qF "skills: $codex_home/.agents/skills" <<< "$LAST_OUTPUT" || fail "codex skills line missing"
-grep -qF "AGENTS.md  Tenacior protocol block added" <<< "$LAST_OUTPUT" || fail "codex protocol block message missing"
-grep -qF "not present in repo; any existing local profile block in AGENTS.md is left untouched" <<< "$LAST_OUTPUT" || fail "codex missing-local message missing"
-assert_file "$codex/AGENTS.md"
-assert_no_file "$codex/AGENTS.local.md"
-assert_no_file "$codex/CLAUDE.md"
-assert_no_file "$codex/skills"
-assert_file "$codex_home/.agents/skills/tenacior/SKILL.md"
-assert_file "$codex_home/.agents/skills/.tenacior-managed"
-assert_contains "$codex/AGENTS.md" "<!-- tenacior:start -->"
-assert_contains "$codex/AGENTS.md" "<!-- tenacior:end -->"
-assert_contains "$codex/AGENTS.md" "Mandatory workflow, in order:"
-assert_not_contains "$codex/AGENTS.md" "<!-- tenacior:local:start -->"
-assert_line_count "$codex/AGENTS.md" "<!-- tenacior:start -->" 1
-assert_line_count "$codex/AGENTS.md" "<!-- tenacior:end -->" 1
-assert_first_line "$codex/AGENTS.md" "<!-- tenacior:start -->"
-pass "codex fresh install"
-
-codex_empty="$TMP_ROOT/codex-empty"
-codex_empty_home="$TMP_ROOT/codex-empty-home"
-mkdir -p "$codex_empty" "$codex_empty_home"
-: > "$codex_empty/AGENTS.md"
-run_install_home "$copy" "$codex_empty_home" codex "$codex_empty"
-[ "$LAST_STATUS" -eq 0 ] || fail "codex empty AGENTS.md exited $LAST_STATUS: $LAST_OUTPUT"
-assert_first_line "$codex_empty/AGENTS.md" "<!-- tenacior:start -->"
-assert_contains "$codex_empty/AGENTS.md" "Mandatory workflow, in order:"
-assert_line_count "$codex_empty/AGENTS.md" "<!-- tenacior:start -->" 1
-pass "codex writes blocks into empty AGENTS.md"
-
-copy="$TMP_ROOT/repo-codex-profile"
-make_repo_copy "$copy"
-add_local_profile "$copy" "unique codex profile marker"
-codex_profile="$TMP_ROOT/codex-profile"
-codex_profile_home="$TMP_ROOT/codex-profile-home"
-mkdir -p "$codex_profile_home"
-run_install_home "$copy" "$codex_profile_home" codex "$codex_profile"
-[ "$LAST_STATUS" -eq 0 ] || fail "codex profile install exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "AGENTS.md  local profile block added" <<< "$LAST_OUTPUT" || fail "codex local profile block message missing"
-assert_file "$codex_profile/AGENTS.md"
-assert_no_file "$codex_profile/AGENTS.local.md"
-assert_contains "$codex_profile/AGENTS.md" "unique codex profile marker"
-assert_contains "$codex_profile/AGENTS.md" "<!-- tenacior:local:start -->"
-assert_contains "$codex_profile/AGENTS.md" "<!-- tenacior:local:end -->"
-assert_line_count "$codex_profile/AGENTS.md" "unique codex profile marker" 1
-add_local_profile "$copy" "updated codex profile marker"
-run_install_home "$copy" "$codex_profile_home" codex "$codex_profile"
-[ "$LAST_STATUS" -eq 0 ] || fail "codex profile update exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "AGENTS.md  local profile block updated" <<< "$LAST_OUTPUT" || fail "codex local profile update message missing"
-assert_contains "$codex_profile/AGENTS.md" "updated codex profile marker"
-assert_not_contains "$codex_profile/AGENTS.md" "unique codex profile marker"
-assert_line_count "$codex_profile/AGENTS.md" "updated codex profile marker" 1
-assert_line_count "$codex_profile/AGENTS.md" "<!-- tenacior:local:start -->" 1
-pass "codex writes and updates local profile block in AGENTS.md"
-
-codex_existing="$TMP_ROOT/codex-existing"
-codex_existing_home="$TMP_ROOT/codex-existing-home"
-mkdir -p "$codex_existing" "$codex_existing_home"
-printf '# My rules\n\nStay calm.\n' > "$codex_existing/AGENTS.md"
-run_install_home "$copy" "$codex_existing_home" codex "$codex_existing"
-[ "$LAST_STATUS" -eq 0 ] || fail "codex existing install exited $LAST_STATUS: $LAST_OUTPUT"
-assert_contains "$codex_existing/AGENTS.md" "# My rules"
-assert_contains "$codex_existing/AGENTS.md" "Stay calm."
-assert_contains "$codex_existing/AGENTS.md" "updated codex profile marker"
-assert_line_count "$codex_existing/AGENTS.md" "<!-- tenacior:start -->" 1
-rules_line="$(grep -nF '# My rules' "$codex_existing/AGENTS.md" | cut -d: -f1)"
-block_line="$(grep -nF '<!-- tenacior:start -->' "$codex_existing/AGENTS.md" | cut -d: -f1)"
-[ "$rules_line" -lt "$block_line" ] || fail "codex protocol block was not appended after existing content"
-printf '\n# After block\nkeep after\n' >> "$codex_existing/AGENTS.md"
-run_install_home "$copy" "$codex_existing_home" codex "$codex_existing"
-[ "$LAST_STATUS" -eq 0 ] || fail "codex second install exited $LAST_STATUS: $LAST_OUTPUT"
-assert_line_count "$codex_existing/AGENTS.md" "<!-- tenacior:start -->" 1
-assert_line_count "$codex_existing/AGENTS.md" "<!-- tenacior:end -->" 1
-assert_line_count "$codex_existing/AGENTS.md" "<!-- tenacior:local:start -->" 1
-assert_line_count "$codex_existing/AGENTS.md" "<!-- tenacior:local:end -->" 1
-assert_line_count "$codex_existing/AGENTS.md" "updated codex profile marker" 1
-assert_line_count "$codex_existing/AGENTS.md" "Mandatory workflow, in order:" 1
-assert_contains "$codex_existing/AGENTS.md" "# My rules"
-assert_contains "$codex_existing/AGENTS.md" "keep after"
-local_end_line="$(grep -nF '<!-- tenacior:local:end -->' "$codex_existing/AGENTS.md" | cut -d: -f1)"
-after_line="$(grep -nF 'keep after' "$codex_existing/AGENTS.md" | cut -d: -f1)"
-[ "$local_end_line" -lt "$after_line" ] || fail "codex block was not replaced in place"
-grep -qF "AGENTS.md  Tenacior protocol block updated" <<< "$LAST_OUTPUT" || fail "codex update message missing"
-grep -qF "AGENTS.md  local profile block updated" <<< "$LAST_OUTPUT" || fail "codex local update message missing"
-pass "codex preserves existing AGENTS.md and updates blocks in place"
-
-copy_codex_nolocal="$TMP_ROOT/repo-codex-nolocal"
-make_repo_copy "$copy_codex_nolocal"
-codex_nolocal="$TMP_ROOT/codex-nolocal"
-codex_nolocal_home="$TMP_ROOT/codex-nolocal-home"
-mkdir -p "$codex_nolocal_home"
-run_install_home "$copy" "$codex_nolocal_home" codex "$codex_nolocal"
-[ "$LAST_STATUS" -eq 0 ] || fail "codex nolocal seed exited $LAST_STATUS: $LAST_OUTPUT"
-run_install_home "$copy_codex_nolocal" "$codex_nolocal_home" codex "$codex_nolocal"
-[ "$LAST_STATUS" -eq 0 ] || fail "codex nolocal install exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "not present in repo; any existing local profile block in AGENTS.md is left untouched" <<< "$LAST_OUTPUT" || fail "codex nolocal message missing"
-assert_contains "$codex_nolocal/AGENTS.md" "updated codex profile marker"
-assert_line_count "$codex_nolocal/AGENTS.md" "<!-- tenacior:local:start -->" 1
-assert_line_count "$codex_nolocal/AGENTS.md" "<!-- tenacior:start -->" 1
-pass "codex missing local profile leaves existing local block untouched"
-
-codex_orphan="$TMP_ROOT/codex-orphan"
-codex_orphan_home="$TMP_ROOT/codex-orphan-home"
-mkdir -p "$codex_orphan" "$codex_orphan_home"
-printf '<!-- tenacior:start -->\n' > "$codex_orphan/AGENTS.md"
-run_install_home "$copy_codex_nolocal" "$codex_orphan_home" codex "$codex_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "codex orphan start marker should fail"
-grep -qF "Tenacior protocol start marker but no end marker" <<< "$LAST_OUTPUT" || fail "codex orphan start error missing"
-assert_not_contains "$codex_orphan/AGENTS.md" "Mandatory workflow, in order:"
-printf '<!-- tenacior:end -->\n' > "$codex_orphan/AGENTS.md"
-run_install_home "$copy_codex_nolocal" "$codex_orphan_home" codex "$codex_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "codex orphan end marker should fail"
-grep -qF "Tenacior protocol end marker but no start marker" <<< "$LAST_OUTPUT" || fail "codex orphan end error missing"
-printf '<!-- tenacior:end -->\n<!-- tenacior:start -->\n' > "$codex_orphan/AGENTS.md"
-run_install_home "$copy_codex_nolocal" "$codex_orphan_home" codex "$codex_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "codex end-before-start should fail"
-grep -qF "end marker before the start marker" <<< "$LAST_OUTPUT" || fail "codex end-before-start error missing"
-printf '# Rules\n<!-- tenacior:local:start -->\n' > "$codex_orphan/AGENTS.md"
-run_install_home "$copy" "$codex_orphan_home" codex "$codex_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "codex local orphan marker should fail"
-grep -qF "Tenacior local profile start marker but no end marker" <<< "$LAST_OUTPUT" || fail "codex local orphan error missing"
-printf '# Rules\nfoo <!-- tenacior:start --> bar\nbaz <!-- tenacior:end --> qux\n' > "$codex_orphan/AGENTS.md"
-run_install_home "$copy_codex_nolocal" "$codex_orphan_home" codex "$codex_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "codex inline markers should fail"
-grep -qF "markers are on their own lines" <<< "$LAST_OUTPUT" || fail "codex inline marker error missing"
-printf '<!-- tenacior:start -->\nold content\n<!-- tenacior:end --> trailing\nkeep tail\n' > "$codex_orphan/AGENTS.md"
-run_install_home "$copy_codex_nolocal" "$codex_orphan_home" codex "$codex_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "codex trailing end marker should fail"
-grep -qF "markers are on their own lines" <<< "$LAST_OUTPUT" || fail "codex trailing end marker error missing"
-assert_contains "$codex_orphan/AGENTS.md" "old content"
-assert_contains "$codex_orphan/AGENTS.md" "keep tail"
-pass "codex marker errors"
-
-codex_dir="$TMP_ROOT/codex-agents-dir"
-codex_dir_home="$TMP_ROOT/codex-agents-dir-home"
-mkdir -p "$codex_dir/AGENTS.md" "$codex_dir_home"
-run_install_home "$copy_codex_nolocal" "$codex_dir_home" codex "$codex_dir"
-[ "$LAST_STATUS" -ne 0 ] || fail "codex AGENTS.md directory should fail"
-grep -qF "is a directory; Codex expects AGENTS.md to be a file" <<< "$LAST_OUTPUT" || fail "codex AGENTS.md directory error missing"
-[ -d "$codex_dir/AGENTS.md" ] || fail "codex AGENTS.md directory was modified"
-assert_no_file "$codex_dir_home/.agents/skills"
-pass "codex AGENTS.md directory error"
-
-if command -v mkfifo >/dev/null 2>&1; then
-  codex_fifo="$TMP_ROOT/codex-fifo"
-  codex_fifo_home="$TMP_ROOT/codex-fifo-home"
-  mkdir -p "$codex_fifo" "$codex_fifo_home"
-  mkfifo "$codex_fifo/AGENTS.md"
-  run_install_home "$copy_codex_nolocal" "$codex_fifo_home" codex "$codex_fifo"
-  [ "$LAST_STATUS" -ne 0 ] || fail "codex AGENTS.md non-regular file should fail"
-  grep -qF "exists but is not a regular file; Codex expects AGENTS.md to be a file" <<< "$LAST_OUTPUT" || fail "codex AGENTS.md non-regular file error missing"
-  rm -f "$codex_fifo/AGENTS.md"
-  pass "codex AGENTS.md non-regular file error"
-fi
-
-if [ "$(id -u)" -ne 0 ]; then
-  codex_ro="$TMP_ROOT/codex-readonly"
-  codex_ro_home="$TMP_ROOT/codex-readonly-home"
-  mkdir -p "$codex_ro" "$codex_ro_home"
-  printf '# My rules\n' > "$codex_ro/AGENTS.md"
-  chmod 444 "$codex_ro/AGENTS.md"
-  run_install_home "$copy_codex_nolocal" "$codex_ro_home" codex "$codex_ro"
-  chmod 644 "$codex_ro/AGENTS.md"
-  [ "$LAST_STATUS" -ne 0 ] || fail "codex read-only AGENTS.md should fail"
-  grep -qF "could not write" <<< "$LAST_OUTPUT" || fail "codex read-only error missing"
-  assert_not_contains "$codex_ro/AGENTS.md" "<!-- tenacior:start -->"
-  pass "codex read-only AGENTS.md error"
-fi
-
-codex_crlf="$TMP_ROOT/codex-crlf"
-codex_crlf_home="$TMP_ROOT/codex-crlf-home"
-mkdir -p "$codex_crlf" "$codex_crlf_home"
-printf '# My rules\n' > "$codex_crlf/AGENTS.md"
-run_install_home "$copy_codex_nolocal" "$codex_crlf_home" codex "$codex_crlf"
-[ "$LAST_STATUS" -eq 0 ] || fail "codex crlf seed exited $LAST_STATUS: $LAST_OUTPUT"
-awk '{printf "%s\r\n", $0}' "$codex_crlf/AGENTS.md" > "$codex_crlf/AGENTS.crlf"
-mv "$codex_crlf/AGENTS.crlf" "$codex_crlf/AGENTS.md"
-printf '# After\r\n' >> "$codex_crlf/AGENTS.md"
-run_install_home "$copy_codex_nolocal" "$codex_crlf_home" codex "$codex_crlf"
-[ "$LAST_STATUS" -eq 0 ] || fail "codex crlf update exited $LAST_STATUS: $LAST_OUTPUT"
-assert_line_count "$codex_crlf/AGENTS.md" "<!-- tenacior:start -->" 1
-assert_line_count "$codex_crlf/AGENTS.md" "<!-- tenacior:end -->" 1
-assert_contains "$codex_crlf/AGENTS.md" "# After"
-assert_contains "$codex_crlf/AGENTS.md" "Mandatory workflow, in order:"
-pass "codex updates CRLF AGENTS.md blocks"
-
-codex_space="$TMP_ROOT/codex with space"
-codex_space_home="$TMP_ROOT/codex-space-home"
-mkdir -p "$codex_space" "$codex_space_home"
-run_install_home "$copy_codex_nolocal" "$codex_space_home" codex "$codex_space"
-[ "$LAST_STATUS" -eq 0 ] || fail "codex space path exited $LAST_STATUS: $LAST_OUTPUT"
-assert_contains "$codex_space/AGENTS.md" "<!-- tenacior:start -->"
-assert_file "$codex_space_home/.agents/skills/tenacior/SKILL.md"
-pass "codex target path with spaces"
-
-codex_override="$TMP_ROOT/codex-override"
-codex_override_home="$TMP_ROOT/codex-override-home"
-mkdir -p "$codex_override" "$codex_override_home"
-printf 'my override\n' > "$codex_override/AGENTS.override.md"
-run_install_home "$copy_codex_nolocal" "$codex_override_home" codex "$codex_override"
-[ "$LAST_STATUS" -eq 0 ] || fail "codex override exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "AGENTS.override.md exists; Codex reads it instead of AGENTS.md" <<< "$LAST_OUTPUT" || fail "codex override warning missing"
-assert_contains "$codex_override/AGENTS.override.md" "my override"
-assert_file "$codex_override/AGENTS.md"
-assert_contains "$codex_override/AGENTS.md" "<!-- tenacior:start -->"
-pass "codex AGENTS.override.md warning"
-
-codex_no_home_target="$TMP_ROOT/codex-no-home"
-set +e
-out="$(env -u HOME -u CODEX_HOME "$copy_codex_nolocal/install.sh" codex "$codex_no_home_target" 2>&1)"
-status=$?
-set -e
-[ "$status" -ne 0 ] || fail "codex without HOME should fail"
-grep -qF "cannot resolve the Codex skills directory" <<< "$out" || fail "codex missing HOME skills error missing"
-assert_no_file "$codex_no_home_target/AGENTS.md"
-
-set +e
-out="$(env -u HOME -u CODEX_HOME "$copy_codex_nolocal/install.sh" codex 2>&1)"
-status=$?
-set -e
-[ "$status" -ne 0 ] || fail "codex default target without HOME should fail"
-grep -qF "cannot resolve the default target for Codex CLI" <<< "$out" || fail "codex default target error missing"
-pass "codex HOME errors"
-
-copy="$TMP_ROOT/repo-gemini"
-make_repo_copy "$copy"
-gemini="$TMP_ROOT/gemini"
-run_install "$copy" gemini "$gemini"
-[ "$LAST_STATUS" -eq 0 ] || fail "gemini install exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "agent:  Gemini CLI" <<< "$LAST_OUTPUT" || fail "gemini banner missing"
-grep -qF "GEMINI.md  Tenacior protocol block added" <<< "$LAST_OUTPUT" || fail "gemini protocol block message missing"
-grep -qF "not present in repo; any existing local profile block in GEMINI.md is left untouched" <<< "$LAST_OUTPUT" || fail "gemini missing-local message missing"
-assert_file "$gemini/GEMINI.md"
-assert_no_file "$gemini/AGENTS.md"
-assert_no_file "$gemini/AGENTS.local.md"
-assert_no_file "$gemini/CLAUDE.md"
-assert_file "$gemini/skills/tenacior/SKILL.md"
-assert_file "$gemini/skills/.tenacior-managed"
-assert_contains "$gemini/GEMINI.md" "<!-- tenacior:start -->"
-assert_contains "$gemini/GEMINI.md" "<!-- tenacior:end -->"
-assert_contains "$gemini/GEMINI.md" "Mandatory workflow, in order:"
-assert_not_contains "$gemini/GEMINI.md" "<!-- tenacior:local:start -->"
-assert_line_count "$gemini/GEMINI.md" "<!-- tenacior:start -->" 1
-assert_line_count "$gemini/GEMINI.md" "<!-- tenacior:end -->" 1
-assert_first_line "$gemini/GEMINI.md" "<!-- tenacior:start -->"
-pass "gemini fresh install"
-
-gemini_empty="$TMP_ROOT/gemini-empty"
-mkdir -p "$gemini_empty"
-: > "$gemini_empty/GEMINI.md"
-run_install "$copy" gemini "$gemini_empty"
-[ "$LAST_STATUS" -eq 0 ] || fail "gemini empty GEMINI.md exited $LAST_STATUS: $LAST_OUTPUT"
-assert_first_line "$gemini_empty/GEMINI.md" "<!-- tenacior:start -->"
-assert_contains "$gemini_empty/GEMINI.md" "Mandatory workflow, in order:"
-assert_line_count "$gemini_empty/GEMINI.md" "<!-- tenacior:start -->" 1
-pass "gemini writes blocks into empty GEMINI.md"
-
-copy="$TMP_ROOT/repo-gemini-profile"
-make_repo_copy "$copy"
-add_local_profile "$copy" "unique gemini profile marker"
-gemini_profile="$TMP_ROOT/gemini-profile"
-run_install "$copy" gemini "$gemini_profile"
-[ "$LAST_STATUS" -eq 0 ] || fail "gemini profile install exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "GEMINI.md  local profile block added" <<< "$LAST_OUTPUT" || fail "gemini local profile block message missing"
-assert_file "$gemini_profile/GEMINI.md"
-assert_no_file "$gemini_profile/AGENTS.local.md"
-assert_contains "$gemini_profile/GEMINI.md" "unique gemini profile marker"
-assert_contains "$gemini_profile/GEMINI.md" "<!-- tenacior:local:start -->"
-assert_contains "$gemini_profile/GEMINI.md" "<!-- tenacior:local:end -->"
-assert_line_count "$gemini_profile/GEMINI.md" "unique gemini profile marker" 1
-add_local_profile "$copy" "updated gemini profile marker"
-run_install "$copy" gemini "$gemini_profile"
-[ "$LAST_STATUS" -eq 0 ] || fail "gemini profile update exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "GEMINI.md  local profile block updated" <<< "$LAST_OUTPUT" || fail "gemini local profile update message missing"
-assert_contains "$gemini_profile/GEMINI.md" "updated gemini profile marker"
-assert_not_contains "$gemini_profile/GEMINI.md" "unique gemini profile marker"
-assert_line_count "$gemini_profile/GEMINI.md" "updated gemini profile marker" 1
-assert_line_count "$gemini_profile/GEMINI.md" "<!-- tenacior:local:start -->" 1
-pass "gemini writes and updates local profile block in GEMINI.md"
-
-gemini_existing="$TMP_ROOT/gemini-existing"
-mkdir -p "$gemini_existing"
-printf '# My rules\n\nStay calm.\n' > "$gemini_existing/GEMINI.md"
-run_install "$copy" gemini "$gemini_existing"
-[ "$LAST_STATUS" -eq 0 ] || fail "gemini existing install exited $LAST_STATUS: $LAST_OUTPUT"
-assert_contains "$gemini_existing/GEMINI.md" "# My rules"
-assert_contains "$gemini_existing/GEMINI.md" "Stay calm."
-assert_contains "$gemini_existing/GEMINI.md" "updated gemini profile marker"
-assert_line_count "$gemini_existing/GEMINI.md" "<!-- tenacior:start -->" 1
-rules_line="$(grep -nF '# My rules' "$gemini_existing/GEMINI.md" | cut -d: -f1)"
-block_line="$(grep -nF '<!-- tenacior:start -->' "$gemini_existing/GEMINI.md" | cut -d: -f1)"
-[ "$rules_line" -lt "$block_line" ] || fail "gemini protocol block was not appended after existing content"
-printf '\n# After block\nkeep after\n' >> "$gemini_existing/GEMINI.md"
-run_install "$copy" gemini "$gemini_existing"
-[ "$LAST_STATUS" -eq 0 ] || fail "gemini second install exited $LAST_STATUS: $LAST_OUTPUT"
-assert_line_count "$gemini_existing/GEMINI.md" "<!-- tenacior:start -->" 1
-assert_line_count "$gemini_existing/GEMINI.md" "<!-- tenacior:end -->" 1
-assert_line_count "$gemini_existing/GEMINI.md" "<!-- tenacior:local:start -->" 1
-assert_line_count "$gemini_existing/GEMINI.md" "<!-- tenacior:local:end -->" 1
-assert_line_count "$gemini_existing/GEMINI.md" "updated gemini profile marker" 1
-assert_line_count "$gemini_existing/GEMINI.md" "Mandatory workflow, in order:" 1
-assert_contains "$gemini_existing/GEMINI.md" "# My rules"
-assert_contains "$gemini_existing/GEMINI.md" "keep after"
-local_end_line="$(grep -nF '<!-- tenacior:local:end -->' "$gemini_existing/GEMINI.md" | cut -d: -f1)"
-after_line="$(grep -nF 'keep after' "$gemini_existing/GEMINI.md" | cut -d: -f1)"
-[ "$local_end_line" -lt "$after_line" ] || fail "gemini block was not replaced in place"
-grep -qF "GEMINI.md  Tenacior protocol block updated" <<< "$LAST_OUTPUT" || fail "gemini update message missing"
-grep -qF "GEMINI.md  local profile block updated" <<< "$LAST_OUTPUT" || fail "gemini local update message missing"
-pass "gemini preserves existing GEMINI.md and updates blocks in place"
-
-copy_gemini_nolocal="$TMP_ROOT/repo-gemini-nolocal"
-make_repo_copy "$copy_gemini_nolocal"
-gemini_nolocal="$TMP_ROOT/gemini-nolocal"
-run_install "$copy" gemini "$gemini_nolocal"
-[ "$LAST_STATUS" -eq 0 ] || fail "gemini nolocal seed exited $LAST_STATUS: $LAST_OUTPUT"
-run_install "$copy_gemini_nolocal" gemini "$gemini_nolocal"
-[ "$LAST_STATUS" -eq 0 ] || fail "gemini nolocal install exited $LAST_STATUS: $LAST_OUTPUT"
-grep -qF "not present in repo; any existing local profile block in GEMINI.md is left untouched" <<< "$LAST_OUTPUT" || fail "gemini nolocal message missing"
-assert_contains "$gemini_nolocal/GEMINI.md" "updated gemini profile marker"
-assert_line_count "$gemini_nolocal/GEMINI.md" "<!-- tenacior:local:start -->" 1
-assert_line_count "$gemini_nolocal/GEMINI.md" "<!-- tenacior:start -->" 1
-pass "gemini missing local profile leaves existing local block untouched"
-
-gemini_orphan="$TMP_ROOT/gemini-orphan"
-mkdir -p "$gemini_orphan"
-printf '<!-- tenacior:start -->\n' > "$gemini_orphan/GEMINI.md"
-run_install "$copy_gemini_nolocal" gemini "$gemini_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "gemini orphan start marker should fail"
-grep -qF "Tenacior protocol start marker but no end marker" <<< "$LAST_OUTPUT" || fail "gemini orphan start error missing"
-assert_not_contains "$gemini_orphan/GEMINI.md" "Mandatory workflow, in order:"
-printf '<!-- tenacior:end -->\n' > "$gemini_orphan/GEMINI.md"
-run_install "$copy_gemini_nolocal" gemini "$gemini_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "gemini orphan end marker should fail"
-grep -qF "Tenacior protocol end marker but no start marker" <<< "$LAST_OUTPUT" || fail "gemini orphan end error missing"
-printf '<!-- tenacior:end -->\n<!-- tenacior:start -->\n' > "$gemini_orphan/GEMINI.md"
-run_install "$copy_gemini_nolocal" gemini "$gemini_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "gemini end-before-start should fail"
-grep -qF "end marker before the start marker" <<< "$LAST_OUTPUT" || fail "gemini end-before-start error missing"
-printf '# Rules\n<!-- tenacior:local:start -->\n' > "$gemini_orphan/GEMINI.md"
-run_install "$copy" gemini "$gemini_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "gemini local orphan marker should fail"
-grep -qF "Tenacior local profile start marker but no end marker" <<< "$LAST_OUTPUT" || fail "gemini local orphan error missing"
-printf '# Rules\nfoo <!-- tenacior:start --> bar\nbaz <!-- tenacior:end --> qux\n' > "$gemini_orphan/GEMINI.md"
-run_install "$copy_gemini_nolocal" gemini "$gemini_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "gemini inline markers should fail"
-grep -qF "markers are on their own lines" <<< "$LAST_OUTPUT" || fail "gemini inline marker error missing"
-printf '<!-- tenacior:start -->\nold content\n<!-- tenacior:end --> trailing\nkeep tail\n' > "$gemini_orphan/GEMINI.md"
-run_install "$copy_gemini_nolocal" gemini "$gemini_orphan"
-[ "$LAST_STATUS" -ne 0 ] || fail "gemini trailing end marker should fail"
-grep -qF "markers are on their own lines" <<< "$LAST_OUTPUT" || fail "gemini trailing end marker error missing"
-assert_contains "$gemini_orphan/GEMINI.md" "old content"
-assert_contains "$gemini_orphan/GEMINI.md" "keep tail"
-pass "gemini marker errors"
-
-gemini_dir="$TMP_ROOT/gemini-context-dir"
-mkdir -p "$gemini_dir/GEMINI.md"
-run_install "$copy_gemini_nolocal" gemini "$gemini_dir"
-[ "$LAST_STATUS" -ne 0 ] || fail "gemini GEMINI.md directory should fail"
-grep -qF "is a directory; Gemini CLI expects GEMINI.md to be a file" <<< "$LAST_OUTPUT" || fail "gemini GEMINI.md directory error missing"
-[ -d "$gemini_dir/GEMINI.md" ] || fail "gemini GEMINI.md directory was modified"
-assert_no_file "$gemini_dir/skills"
-pass "gemini GEMINI.md directory error"
-
-if command -v mkfifo >/dev/null 2>&1; then
-  gemini_fifo="$TMP_ROOT/gemini-fifo"
-  mkdir -p "$gemini_fifo"
-  mkfifo "$gemini_fifo/GEMINI.md"
-  run_install "$copy_gemini_nolocal" gemini "$gemini_fifo"
-  [ "$LAST_STATUS" -ne 0 ] || fail "gemini GEMINI.md non-regular file should fail"
-  grep -qF "exists but is not a regular file; Gemini CLI expects GEMINI.md to be a file" <<< "$LAST_OUTPUT" || fail "gemini GEMINI.md non-regular file error missing"
-  rm -f "$gemini_fifo/GEMINI.md"
-  pass "gemini GEMINI.md non-regular file error"
-fi
-
-if [ "$(id -u)" -ne 0 ]; then
-  gemini_ro="$TMP_ROOT/gemini-readonly"
-  mkdir -p "$gemini_ro"
-  printf '# My rules\n' > "$gemini_ro/GEMINI.md"
-  chmod 444 "$gemini_ro/GEMINI.md"
-  run_install "$copy_gemini_nolocal" gemini "$gemini_ro"
-  chmod 644 "$gemini_ro/GEMINI.md"
-  [ "$LAST_STATUS" -ne 0 ] || fail "gemini read-only GEMINI.md should fail"
-  grep -qF "could not write" <<< "$LAST_OUTPUT" || fail "gemini read-only error missing"
-  assert_not_contains "$gemini_ro/GEMINI.md" "<!-- tenacior:start -->"
-  pass "gemini read-only GEMINI.md error"
-fi
-
-gemini_crlf="$TMP_ROOT/gemini-crlf"
-mkdir -p "$gemini_crlf"
-printf '# My rules\n' > "$gemini_crlf/GEMINI.md"
-run_install "$copy_gemini_nolocal" gemini "$gemini_crlf"
-[ "$LAST_STATUS" -eq 0 ] || fail "gemini crlf seed exited $LAST_STATUS: $LAST_OUTPUT"
-awk '{printf "%s\r\n", $0}' "$gemini_crlf/GEMINI.md" > "$gemini_crlf/GEMINI.crlf"
-mv "$gemini_crlf/GEMINI.crlf" "$gemini_crlf/GEMINI.md"
-printf '# After\r\n' >> "$gemini_crlf/GEMINI.md"
-run_install "$copy_gemini_nolocal" gemini "$gemini_crlf"
-[ "$LAST_STATUS" -eq 0 ] || fail "gemini crlf update exited $LAST_STATUS: $LAST_OUTPUT"
-assert_line_count "$gemini_crlf/GEMINI.md" "<!-- tenacior:start -->" 1
-assert_line_count "$gemini_crlf/GEMINI.md" "<!-- tenacior:end -->" 1
-assert_contains "$gemini_crlf/GEMINI.md" "# After"
-assert_contains "$gemini_crlf/GEMINI.md" "Mandatory workflow, in order:"
-pass "gemini updates CRLF GEMINI.md blocks"
-
-gemini_space="$TMP_ROOT/gemini with space"
-mkdir -p "$gemini_space"
-run_install "$copy_gemini_nolocal" gemini "$gemini_space"
-[ "$LAST_STATUS" -eq 0 ] || fail "gemini space path exited $LAST_STATUS: $LAST_OUTPUT"
-assert_contains "$gemini_space/GEMINI.md" "<!-- tenacior:start -->"
-assert_file "$gemini_space/skills/tenacior/SKILL.md"
-pass "gemini target path with spaces"
-
-gemini_no_home="$TMP_ROOT/gemini-no-home"
-set +e
-out="$(env -u HOME -u GEMINI_CLI_HOME "$copy_gemini_nolocal/install.sh" gemini "$gemini_no_home" 2>&1)"
-status=$?
-set -e
-[ "$status" -eq 0 ] || fail "gemini explicit target without HOME exited $status: $out"
-assert_first_line "$gemini_no_home/GEMINI.md" "<!-- tenacior:start -->"
-assert_file "$gemini_no_home/skills/tenacior/SKILL.md"
-
-set +e
-out="$(env -u HOME -u GEMINI_CLI_HOME "$copy_gemini_nolocal/install.sh" gemini 2>&1)"
-status=$?
-set -e
-[ "$status" -ne 0 ] || fail "gemini default target without HOME should fail"
-grep -qF "cannot resolve the default target for Gemini CLI" <<< "$out" || fail "gemini default target error missing"
-pass "gemini HOME errors"
+run_instruction_block_agent gemini "Gemini CLI" GEMINI.md "Gemini CLI" 0
 
 copy_nolocal="$TMP_ROOT/repo-nolocal"
 make_repo_copy "$copy_nolocal"
