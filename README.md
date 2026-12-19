@@ -60,7 +60,7 @@ Tenacior gives the agent a fixed workflow with gates between stages. At the star
 1. **Map** with `structure`: read the README, map the layout and call chains, and find the toolchain and conventions before changing anything.
 2. **Plan** with `steps`: write a numbered plan with a definition of done, and agree on it before code changes.
 3. **Implement** with `clean-code`: after every file edit, run `review`, `correctness`, and `behavior` on that change.
-4. **Verify** with `writing-tests`, `rotten-tests`, and `mutation-checks`: tests must prove real behavior and catch deliberate breakage.
+4. **Verify** with `writing-tests`, `rotten-tests`, and `mutation-checks`: new or edited tests must prove real behavior and catch deliberate breakage.
 5. **Report**: close with a completion report covering definition of done, todo status, behavior, and correctness.
 
 Other skills cover debugging, refactoring, project setup, licensing, dependencies, security, incidents, commits, artifact signing, and more. The always-on rules live in `protocol/AGENTS.md`, the skill index in `tenacior/SKILL.md`, and each skill in its own directory.

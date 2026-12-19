@@ -24,7 +24,7 @@ Correct is a judgment about the code's behavior and approach: it performs the ta
 
 - No shortcuts: look for the hacky fix, the brittle special case, the TODO left where the work should be, the edge case handled by hope.
 - Error paths behave as well as happy paths and produce actionable messages (see `error-ux`).
-- If tests were part of the task, confirm they're genuine correctness tests, not green decorations (see `rotten-tests`).
+- If tests were part of the task, confirm they're genuine correctness tests, not green decorations, and that edited tests were re-proven with `mutation-checks` (see `rotten-tests`).
 
 ## Report
 

@@ -41,9 +41,10 @@ Where the project's language has mutation tooling (source material: https://docs
 
 ## Scope discipline
 
-Mutation runs are expensive; aim them where they pay. Critical modules and recently changed code earn the check. Don't mutation-test the whole repo by default, and never report a raw kill percentage without listing which mutants survived and what was done about them.
+Mutation runs are expensive; aim them where they pay. Critical modules and recently changed code earn the check, and tests edited after an applicable project change earn it again: rerun the mutation checks on the changed code and the edited tests. Don't mutation-test the whole repo by default, and never report a raw kill percentage without listing which mutants survived and what was done about them.
 
 ## Next in the chain
 
 - Survivors? Kill them with a real test (`writing-tests`) or confirm the covering test isn't rotten (`rotten-tests`); equivalent mutants get dismissed with the reason stated.
+- Tests edited after a code change? Rerun the checks on the edited tests before calling the suite proven.
 - All killed or dismissed? The suite is proven; back to the task.

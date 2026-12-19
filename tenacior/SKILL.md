@@ -24,7 +24,7 @@ Invoke the matching skill when its situation comes up:
 | Reporting whether a change altered behavior | `behavior` |
 | Checking a whole repository against the project's protocols | `audit` |
 | Tracking down a bug's root cause | `debugging` |
-| Writing new tests for code | `writing-tests` |
+| Writing or editing tests for code | `writing-tests` |
 | Checking whether existing tests verify anything | `rotten-tests` |
 | Verifying a suite catches deliberate breakage | `mutation-checks` |
 | Making commits or structuring history | `commits` |

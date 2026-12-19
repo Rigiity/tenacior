@@ -14,6 +14,7 @@ For each suspect test, run it through these checks:
 - **The mock audit**: list what's mocked. If the behavior under test was mocked away, the test verifies your mocks, not the code. A test where every collaborator is mocked and the assertion checks mock interactions is usually rotten.
 - **The tautology audit**: does the expected value come from the same logic as the implementation (computed expecteds, snapshot-of-whatever-it-did)? Then it can only fail on change, not on wrongness.
 - **The coverage audit**: does the test exercise the path it claims to? Tests named for behavior X that never reach X are rotten by mislabeling.
+- **The edit audit**: tests edited after a code change are rescanned like new tests. Loosened assertions, skipped cases, or expected values changed to match the implementation instead of the contract are common ways edits go rotten.
 - **The determinism audit**: does the test depend on timing, sleeps, or wall-clock time, or produce different results from run to run (hash-order dependence on sets and maps, ambient machine state, uncontrolled network)? Timing dependence and flakiness are defects in their own right: they train everyone to rerun instead of investigate. Loopback/localhost network use is fine; anything nondeterministic is not.
 
 ## Judgment calls
@@ -33,4 +34,5 @@ Standing order: a confirmed rotten test is deleted or rewritten to genuinely ver
 ## Next in the chain
 
 - Rewrites go through `writing-tests`, and a rewritten test proves itself via `mutation-checks`.
+- Tests edited after a code change? Rescan them here, then prove them with `mutation-checks`.
 - Suite clean? Back to the task that prompted the scan.

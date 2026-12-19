@@ -26,6 +26,10 @@ The suite covers all three types, each verifying at its own level:
 - Name tests for the behavior: what input, what condition, what outcome. A failing test name should already narrow the search.
 - Make it deterministic, not timing dependent, and not flaky. No dependence on wall-clock time, no sleeps or timing races, no ordering of unordered structures, no ambient machine state. Network is fine when it's controlled: loopback/localhost is fair game. A test that sometimes fails gets ignored, and an ignored test is dead weight.
 
+## Editing tests after a change
+
+When a project change alters behavior, contracts, or error paths that existing tests cover, edit those tests to verify the new behavior. Do not weaken assertions, skip tests, or delete coverage just to make the suite green. Edited tests get the same scrutiny as new ones: scan them with `rotten-tests` and prove them with `mutation-checks` again before calling them done.
+
 ## Error and edge coverage
 
 - Error paths get tested as seriously as happy paths: assert the error type and that the message helps a user act on it.
@@ -34,9 +38,9 @@ The suite covers all three types, each verifying at its own level:
 ## The honesty bar
 
 - Only write a test that can reliably verify the behavior. If the code genuinely resists testing (hardware paths, GUI behavior), say so and cover it with manual verification instead of a fake test.
-- After writing, sanity-check the test: would it fail if the code were broken in the obvious way? If you're not sure, break the code on purpose once and watch it fail. That's the cheap version of a mutation check, and the `mutation-checks` skill has the full procedure.
+- After writing or editing, sanity-check the test: would it fail if the code were broken in the obvious way? If you're not sure, break the code on purpose once and watch it fail. That's the cheap version of a mutation check, and the `mutation-checks` skill has the full procedure.
 
 ## Next in the chain
 
-- Tests written? Scan with `rotten-tests`, then prove they observe behavior with `mutation-checks`; repeat until clean.
+- Tests written or edited? Scan with `rotten-tests`, then prove they observe behavior with `mutation-checks`; repeat until clean.
 - A test exposed a real bug? That's `debugging` territory.
