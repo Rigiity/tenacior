@@ -926,6 +926,22 @@ try {
   if ($script:Failed -eq $before) { Pass 'old manifest migration' }
 
   $before = $script:Failed
+  $readonlyManifestTarget = New-TestDir 'manifest-readonly'
+  $readonlyManifestSkills = Join-Path $readonlyManifestTarget 'skills'
+  New-Item -ItemType Directory -Path $readonlyManifestSkills -Force | Out-Null
+  $readonlyManifest = Join-Path $readonlyManifestSkills '.tenacior-managed'
+  [System.IO.File]::WriteAllText($readonlyManifest, '')
+  Set-ItemProperty -LiteralPath $readonlyManifest -Name IsReadOnly -Value $true
+  try {
+    $r = Invoke-Installer $copyPlain @('devin', $readonlyManifestTarget)
+    Assert-True ($r.ExitCode -ne 0) 'read-only manifest should fail'
+    Assert-True ($r.Output.Contains('could not write manifest file')) 'read-only manifest error missing'
+  } finally {
+    Set-ItemProperty -LiteralPath $readonlyManifest -Name IsReadOnly -Value $false
+  }
+  if ($script:Failed -eq $before) { Pass 'read-only manifest error' }
+
+  $before = $script:Failed
   $fakeAppData = New-TestDir 'default-appdata'
   $fakeUserProfile = New-TestDir 'default-userprofile'
   $fakeClaudeConfig = New-TestDir 'default-claude-config'

@@ -259,14 +259,11 @@ for /d %%D in ("%SCRIPT_DIR%*") do (
   )
 )
 
+rem Reset errorlevel so a failed manifest redirect is distinguishable from earlier robocopy codes.
+cmd /c exit /b 0
 (for /d %%D in ("%SCRIPT_DIR%*") do if /i not "%%~nxD"==".git" if /i not "%%~nxD"=="protocol" if exist "%%D\SKILL.md" echo %%~nxD) > "%MANIFEST%"
-if not exist "%MANIFEST%" (
-  set "SAY=error: could not write manifest file: %MANIFEST%"
-  call :say_err
-  set "SAY=       Check permissions on %TARGET_SKILLS%."
-  call :say_err
-  exit /b 1
-)
+if errorlevel 1 goto :manifest_write_error
+if not exist "%MANIFEST%" goto :manifest_write_error
 if exist "%OLD_MANIFEST%" (
   del /F /Q "%OLD_MANIFEST%" >nul
   if errorlevel 1 (
@@ -286,6 +283,13 @@ if %TOTAL%==0 (
 
 endlocal
 exit /b 0
+
+:manifest_write_error
+set "SAY=error: could not write manifest file: %MANIFEST%"
+call :say_err
+set "SAY=       Check permissions on %TARGET_SKILLS%."
+call :say_err
+exit /b 1
 
 :say
 setlocal EnableDelayedExpansion
