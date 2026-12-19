@@ -9,10 +9,10 @@ Contributions are welcome: skill proposals, installer fixes, documentation corre
 - `protocol/AGENTS.local.md` — your local profile and personal rules; gitignored, included in the selected agent's config automatically when present.
 - `protocol/AGENTS.local.example.md` — template for the local profile.
 - `install.sh` / `install.bat` — cross-platform installers (bash for Linux/macOS, batch for Windows), with per-agent options.
-- `install-blocks.ps1` — Windows PowerShell helper for the Hermes `SOUL.md` and OpenCode `AGENTS.md` blocks.
+- `install-blocks.ps1` — Windows PowerShell helper for the Hermes `SOUL.md`, OpenCode and Codex `AGENTS.md`, and Gemini CLI `GEMINI.md` blocks.
 - `tests/` — installer tests for bash and PowerShell.
 
-Supported agents: Devin, Claude Code, Pi, Hermes, and OpenCode. Adding another agent is an installer adapter, not a separate copy of the protocols.
+Supported agents: Devin, Claude Code, Pi, Hermes, OpenCode, Codex CLI, and Gemini CLI. Adding another agent is an installer adapter, not a separate copy of the protocols.
 
 ## Testing
 

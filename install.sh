@@ -2,7 +2,7 @@
 # Tenacior protocols installer: copies the shared protocol into the selected
 # coding agent's global config directory.
 # Usage: install.sh <agent> [target-root]
-#   agents: devin, claude (alias: claude-code), pi, hermes, opencode
+#   agents: devin, claude (alias: claude-code), pi, hermes, opencode, codex (alias: codex-cli), gemini (alias: gemini-cli)
 
 if [ -z "${BASH_VERSION:-}" ]; then
   exec bash "$0" "$@"
@@ -10,7 +10,7 @@ fi
 
 if [ "${BASH_SOURCE[0]}" != "$0" ]; then
   >&2 echo "error: install.sh must be executed, not sourced; sourcing would change your shell's options and could exit it"
-  >&2 echo "       run it as: ./install.sh <devin|claude|pi|hermes|opencode> [target-root]"
+  >&2 echo "       run it as: ./install.sh <devin|claude|pi|hermes|opencode|codex|gemini> [target-root]"
   return 1
 fi
 
@@ -50,6 +50,8 @@ Agents:
   pi       Pi coding agent (~/.pi/agent, or $PI_CODING_AGENT_DIR; Windows: %USERPROFILE%\.pi\agent)
   hermes   Hermes Agent (~/.hermes, or $HERMES_HOME; Windows: %LOCALAPPDATA%\hermes)
   opencode OpenCode (~/.config/opencode, or $OPENCODE_CONFIG_DIR / $XDG_CONFIG_HOME/opencode; Windows: %USERPROFILE%\.config\opencode)
+  codex    Codex CLI (~/.codex, or $CODEX_HOME; skills in ~/.agents/skills; alias: codex-cli)
+  gemini   Gemini CLI (~/.gemini, or $GEMINI_CLI_HOME/.gemini; alias: gemini-cli)
 
 Arguments:
   agent        Which agent to install for.
@@ -61,6 +63,8 @@ Examples:
   ./install.sh pi
   ./install.sh hermes
   ./install.sh opencode
+  ./install.sh codex
+  ./install.sh gemini
   ./install.sh claude /tmp/claude-config
 EOF
 }
@@ -75,50 +79,55 @@ for arg in "$@"; do
 done
 
 if [ "$#" -eq 0 ]; then
-  >&2 echo "error: no agent specified; choose one of: devin, claude, pi, hermes, opencode"
+  >&2 echo "error: no agent specified; choose one of: devin, claude, pi, hermes, opencode, codex, gemini"
   >&2 usage
   exit 1
 fi
 
 AGENT="$1"
+BLOCK_MODE=""
 case "$AGENT" in
   devin)
     AGENT_LABEL="Devin"
     NEEDS_CLAUDE_SHIM=0
     PI_APPEND_PROFILE=0
-    HERMES_SOUL_BLOCK=0
-    OPENCODE_AGENTS_BLOCK=0
     ;;
   claude|claude-code)
     AGENT_LABEL="Claude Code"
     NEEDS_CLAUDE_SHIM=1
     PI_APPEND_PROFILE=0
-    HERMES_SOUL_BLOCK=0
-    OPENCODE_AGENTS_BLOCK=0
     ;;
   pi)
     AGENT_LABEL="Pi"
     NEEDS_CLAUDE_SHIM=0
     PI_APPEND_PROFILE=1
-    HERMES_SOUL_BLOCK=0
-    OPENCODE_AGENTS_BLOCK=0
     ;;
   hermes)
     AGENT_LABEL="Hermes"
     NEEDS_CLAUDE_SHIM=0
     PI_APPEND_PROFILE=0
-    HERMES_SOUL_BLOCK=1
-    OPENCODE_AGENTS_BLOCK=0
+    BLOCK_MODE="hermes"
     ;;
   opencode)
     AGENT_LABEL="OpenCode"
     NEEDS_CLAUDE_SHIM=0
     PI_APPEND_PROFILE=0
-    HERMES_SOUL_BLOCK=0
-    OPENCODE_AGENTS_BLOCK=1
+    BLOCK_MODE="opencode"
+    ;;
+  codex|codex-cli)
+    AGENT_LABEL="Codex CLI"
+    NEEDS_CLAUDE_SHIM=0
+    PI_APPEND_PROFILE=0
+    BLOCK_MODE="codex"
+    ;;
+  gemini|gemini-cli)
+    AGENT_LABEL="Gemini CLI"
+    NEEDS_CLAUDE_SHIM=0
+    PI_APPEND_PROFILE=0
+    BLOCK_MODE="gemini"
     ;;
   *)
-    >&2 echo "error: unknown agent '$AGENT'; choose one of: devin, claude, pi, hermes, opencode"
+    >&2 echo "error: unknown agent '$AGENT'; choose one of: devin, claude, pi, hermes, opencode, codex, gemini"
     >&2 usage
     exit 1
     ;;
@@ -202,6 +211,28 @@ default_target() {
         return 1
       fi
       ;;
+    codex|codex-cli)
+      if [ -n "${CODEX_HOME:-}" ]; then
+        printf '%s\n' "$CODEX_HOME"
+      elif [ -n "${HOME:-}" ]; then
+        printf '%s\n' "$HOME/.codex"
+      else
+        return 1
+      fi
+      ;;
+    gemini|gemini-cli)
+      if [ -n "${GEMINI_CLI_HOME:-}" ]; then
+        local gemini_home="$GEMINI_CLI_HOME"
+        while [ "${gemini_home%/}" != "$gemini_home" ]; do
+          gemini_home="${gemini_home%/}"
+        done
+        printf '%s/.gemini\n' "$gemini_home"
+      elif [ -n "${HOME:-}" ]; then
+        printf '%s\n' "$HOME/.gemini"
+      else
+        return 1
+      fi
+      ;;
   esac
 }
 
@@ -210,7 +241,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || die "could not reso
 if [ "$#" -eq 2 ]; then
   TARGET_ROOT="$2"
 else
-  TARGET_ROOT="$(default_target "$AGENT")" || die "cannot resolve the default target for $AGENT_LABEL; set HOME (and CLAUDE_CONFIG_DIR, PI_CODING_AGENT_DIR, HERMES_HOME, OPENCODE_CONFIG_DIR, or XDG_CONFIG_HOME when applicable) or pass the target root as the second argument"
+  TARGET_ROOT="$(default_target "$AGENT")" || die "cannot resolve the default target for $AGENT_LABEL; set HOME (and CLAUDE_CONFIG_DIR, PI_CODING_AGENT_DIR, HERMES_HOME, OPENCODE_CONFIG_DIR, XDG_CONFIG_HOME, CODEX_HOME, or GEMINI_CLI_HOME when applicable) or pass the target root as the second argument"
 fi
 
 if [ -z "$TARGET_ROOT" ]; then
@@ -223,7 +254,16 @@ while [ "${TARGET_ROOT%/}" != "$TARGET_ROOT" ]; do
   TARGET_ROOT="${TARGET_ROOT%/}"
 done
 if [ -z "$TARGET_ROOT" ]; then
-  die "refusing to use the filesystem root as the target root; pass a real directory like ~/.config/devin, ~/.claude, ~/.pi/agent, ~/.hermes, or ~/.config/opencode"
+  die "refusing to use the filesystem root as the target root; pass a real directory like ~/.config/devin, ~/.claude, ~/.pi/agent, ~/.hermes, ~/.config/opencode, ~/.codex, or ~/.gemini"
+fi
+
+if [ "$BLOCK_MODE" = "codex" ]; then
+  if [ -z "${HOME:-}" ]; then
+    die "cannot resolve the Codex skills directory; Codex reads user skills from ~/.agents/skills, so set HOME (it is independent of CODEX_HOME and the target root)"
+  fi
+  TARGET_SKILLS="$HOME/.agents/skills"
+else
+  TARGET_SKILLS="$TARGET_ROOT/skills"
 fi
 
 PROTOCOL_DIR="$REPO_ROOT/protocol"
@@ -242,11 +282,14 @@ echo "Tenacior protocols installer"
 echo "  agent:  $AGENT_LABEL"
 echo "  repo:   $REPO_ROOT"
 echo "  target: $TARGET_ROOT"
+if [ "$TARGET_SKILLS" != "$TARGET_ROOT/skills" ]; then
+  echo "  skills: $TARGET_SKILLS"
+fi
 echo
 
 mkdir -p "$TARGET_ROOT" || die "could not create target directory: $TARGET_ROOT (check permissions, or whether a file exists at that path)"
 
-if [ "$HERMES_SOUL_BLOCK" -eq 0 ] && [ "$OPENCODE_AGENTS_BLOCK" -eq 0 ]; then
+if [ -z "$BLOCK_MODE" ]; then
   cp "$AGENTS_SRC" "$TARGET_ROOT/AGENTS.md" || die "could not write $TARGET_ROOT/AGENTS.md (check permissions, or a read-only flag on the target file)"
   echo "  AGENTS.md  written ($(wc -c < "$TARGET_ROOT/AGENTS.md") bytes)"
 fi
@@ -291,6 +334,12 @@ install_pi_local() {
 warn_pi_override() {
   if [ -f "$TARGET_ROOT/AGENTS.override.md" ]; then
     >&2 echo "warning: $TARGET_ROOT/AGENTS.override.md exists; Pi reads it instead of AGENTS.md in that directory"
+  fi
+}
+
+warn_codex_override() {
+  if [ -f "$TARGET_ROOT/AGENTS.override.md" ]; then
+    >&2 echo "warning: $TARGET_ROOT/AGENTS.override.md exists; Codex reads it instead of AGENTS.md in that directory"
   fi
 }
 
@@ -427,59 +476,68 @@ install_hermes_soul() {
   fi
 }
 
-install_opencode_agents() {
-  local agents_md="$TARGET_ROOT/AGENTS.md"
+install_instruction_blocks() {
+  local file="$1"
+  local agent_name="$2"
+  local tmp_label="$3"
+  local display
+  display="$(basename "$file")"
   local protocol_start="<!-- tenacior:start -->"
   local protocol_end="<!-- tenacior:end -->"
   local local_start="<!-- tenacior:local:start -->"
   local local_end="<!-- tenacior:local:end -->"
 
-  if [ -d "$agents_md" ]; then
-    die "$agents_md is a directory; OpenCode expects AGENTS.md to be a file, so the Tenacior protocol was not installed; move or remove it and re-run the installer"
+  if [ -d "$file" ]; then
+    die "$file is a directory; $agent_name expects $display to be a file, so the Tenacior protocol was not installed; move or remove it and re-run the installer"
   fi
-  if [ -e "$agents_md" ] && [ ! -f "$agents_md" ]; then
-    die "$agents_md exists but is not a regular file; OpenCode expects AGENTS.md to be a file, so the Tenacior protocol was not installed; replace it with a file and re-run the installer"
+  if [ -e "$file" ] && [ ! -f "$file" ]; then
+    die "$file exists but is not a regular file; $agent_name expects $display to be a file, so the Tenacior protocol was not installed; replace it with a file and re-run the installer"
   fi
-  if [ -f "$agents_md" ] && [ ! -r "$agents_md" ]; then
-    die "could not read $agents_md (check permissions)"
+  if [ -f "$file" ] && [ ! -r "$file" ]; then
+    die "could not read $file (check permissions)"
   fi
 
-  INSTALL_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tenacior-opencode.XXXXXX")" || die "could not create a temporary directory for the OpenCode AGENTS.md update"
-  local work="$INSTALL_TMP_DIR/AGENTS.md"
-  local next="$INSTALL_TMP_DIR/AGENTS.next"
+  INSTALL_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tenacior-$tmp_label.XXXXXX")" || die "could not create a temporary directory for the $agent_name $display update"
+  local work="$INSTALL_TMP_DIR/$display"
+  local next="$work.next"
   local protocol_action local_action=""
-  if [ -f "$agents_md" ]; then
-    cp "$agents_md" "$work" || die "could not copy $agents_md into a temporary file"
+  if [ -f "$file" ]; then
+    cp "$file" "$work" || die "could not copy $file into a temporary file"
   else
-    : > "$work" || die "could not prepare a temporary file for $agents_md"
+    : > "$work" || die "could not prepare a temporary file for $file"
   fi
 
-  upsert_block "$work" "$next" "$protocol_start" "$protocol_end" "$AGENTS_SRC" "protocol" "$agents_md"
+  upsert_block "$work" "$next" "$protocol_start" "$protocol_end" "$AGENTS_SRC" "protocol" "$file"
   protocol_action="$BLOCK_ACTION"
-  mv "$next" "$work" || die "could not prepare the updated $agents_md"
+  mv "$next" "$work" || die "could not prepare the updated $file"
 
   if [ -f "$LOCAL_SRC" ]; then
     if [ ! -r "$LOCAL_SRC" ]; then
       die "could not read $LOCAL_SRC (check permissions)"
     fi
-    upsert_block "$work" "$next" "$local_start" "$local_end" "$LOCAL_SRC" "local profile" "$agents_md"
+    upsert_block "$work" "$next" "$local_start" "$local_end" "$LOCAL_SRC" "local profile" "$file"
     local_action="$BLOCK_ACTION"
-    mv "$next" "$work" || die "could not prepare the updated $agents_md"
+    mv "$next" "$work" || die "could not prepare the updated $file"
   fi
 
-  cat "$work" > "$agents_md" || die "could not write $agents_md (check permissions, or a read-only flag on the target file)"
-  echo "  AGENTS.md  Tenacior protocol block $protocol_action"
+  cat "$work" > "$file" || die "could not write $file (check permissions, or a read-only flag on the target file)"
+  echo "  $display  Tenacior protocol block $protocol_action"
   if [ -n "$local_action" ]; then
-    echo "  AGENTS.md  local profile block $local_action"
+    echo "  $display  local profile block $local_action"
   else
-    echo "  AGENTS.local.md  not present in repo; any existing local profile block in AGENTS.md is left untouched"
+    echo "  AGENTS.local.md  not present in repo; any existing local profile block in $display is left untouched"
   fi
 }
 
-if [ "$HERMES_SOUL_BLOCK" -eq 1 ]; then
+if [ "$BLOCK_MODE" = "hermes" ]; then
   install_hermes_soul
-elif [ "$OPENCODE_AGENTS_BLOCK" -eq 1 ]; then
-  install_opencode_agents
+elif [ "$BLOCK_MODE" = "opencode" ]; then
+  install_instruction_blocks "$TARGET_ROOT/AGENTS.md" "OpenCode" "opencode"
+elif [ "$BLOCK_MODE" = "codex" ]; then
+  install_instruction_blocks "$TARGET_ROOT/AGENTS.md" "Codex" "codex"
+  warn_codex_override
+elif [ "$BLOCK_MODE" = "gemini" ]; then
+  install_instruction_blocks "$TARGET_ROOT/GEMINI.md" "Gemini CLI" "gemini"
 elif [ "$PI_APPEND_PROFILE" -eq 1 ]; then
   install_pi_local
   warn_pi_override
@@ -524,7 +582,6 @@ if [ "$NEEDS_CLAUDE_SHIM" -eq 1 ]; then
   install_claude_shim
 fi
 
-TARGET_SKILLS="$TARGET_ROOT/skills"
 MANIFEST="$TARGET_SKILLS/.tenacior-managed"
 OLD_MANIFEST="$TARGET_SKILLS/.rigiity-managed"
 mkdir -p "$TARGET_SKILLS" || die "could not create skills directory: $TARGET_SKILLS (check permissions)"

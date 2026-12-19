@@ -90,8 +90,14 @@ if ([string]::IsNullOrEmpty($mode)) {
   Write-ErrLine 'missing TENACIOR_BLOCK_MODE environment variable'
   exit 1
 }
-if ($mode -ne 'hermes' -and $mode -ne 'opencode') {
-  Write-ErrLine ("unknown TENACIOR_BLOCK_MODE '" + $mode + "'; expected 'hermes' or 'opencode'")
+$modes = @{
+  hermes   = @{ Agent = 'Hermes';     Display = 'SOUL.md' }
+  opencode = @{ Agent = 'OpenCode';   Display = 'AGENTS.md' }
+  codex    = @{ Agent = 'Codex';      Display = 'AGENTS.md' }
+  gemini   = @{ Agent = 'Gemini CLI'; Display = 'GEMINI.md' }
+}
+if (-not $modes.ContainsKey($mode)) {
+  Write-ErrLine ("unknown TENACIOR_BLOCK_MODE '" + $mode + "'; expected 'hermes', 'opencode', 'codex', or 'gemini'")
   exit 1
 }
 if ([string]::IsNullOrEmpty($target) -or [string]::IsNullOrEmpty($agents)) {
@@ -99,11 +105,8 @@ if ([string]::IsNullOrEmpty($target) -or [string]::IsNullOrEmpty($agents)) {
   exit 1
 }
 
-if ($mode -eq 'hermes') {
-  $displayName = 'SOUL.md'
-} else {
-  $displayName = 'AGENTS.md'
-}
+$agentName = $modes[$mode].Agent
+$displayName = $modes[$mode].Display
 
 $content = ''
 
@@ -134,11 +137,11 @@ if ($mode -eq 'hermes') {
   }
 } else {
   if (Test-Path -LiteralPath $target -PathType Container) {
-    Write-ErrLine ($target + ' is a directory; OpenCode expects AGENTS.md to be a file, so the Tenacior protocol was not installed; move or remove it and re-run the installer')
+    Write-ErrLine ($target + ' is a directory; ' + $agentName + ' expects ' + $displayName + ' to be a file, so the Tenacior protocol was not installed; move or remove it and re-run the installer')
     exit 1
   }
   if ((Test-Path -LiteralPath $target) -and -not (Test-Path -LiteralPath $target -PathType Leaf)) {
-    Write-ErrLine ($target + ' exists but is not a regular file; OpenCode expects AGENTS.md to be a file, so the Tenacior protocol was not installed; replace it with a file and re-run the installer')
+    Write-ErrLine ($target + ' exists but is not a regular file; ' + $agentName + ' expects ' + $displayName + ' to be a file, so the Tenacior protocol was not installed; replace it with a file and re-run the installer')
     exit 1
   }
   if (Test-Path -LiteralPath $target -PathType Leaf) {

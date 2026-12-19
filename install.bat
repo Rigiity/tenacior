@@ -4,7 +4,7 @@ setlocal DisableDelayedExpansion EnableExtensions
 rem Tenacior protocols installer: copies the shared protocol into the selected
 rem coding agent's global config directory.
 rem Usage: install.bat <agent> [target-root]
-rem   agents: devin, claude (alias: claude-code), pi, hermes, opencode
+rem   agents: devin, claude (alias: claude-code), pi, hermes, opencode, codex (alias: codex-cli), gemini (alias: gemini-cli)
 rem Delayed expansion stays off so values containing ! survive assignment;
 rem output that embeds paths goes through :say, which enables it locally so
 rem & and friends in paths cannot break the parser.
@@ -14,12 +14,13 @@ set "RAW_AGENT=%1"
 set "AGENT=%~1"
 set "RAW_TARGET=%2"
 set "TARGET_ROOT=%~2"
+set "BLOCK_MODE="
 
 if not defined AGENT (
   if defined RAW_AGENT (
-    set "SAY=error: agent is empty; choose one of: devin, claude, pi, hermes, opencode"
+    set "SAY=error: agent is empty; choose one of: devin, claude, pi, hermes, opencode, codex, gemini"
   ) else (
-    set "SAY=error: no agent specified; choose one of: devin, claude, pi, hermes, opencode"
+    set "SAY=error: no agent specified; choose one of: devin, claude, pi, hermes, opencode, codex, gemini"
   )
   call :say_err
   call :usage
@@ -46,7 +47,11 @@ if /i "%AGENT%"=="claude-code" goto :agent_claude
 if /i "%AGENT%"=="pi" goto :agent_pi
 if /i "%AGENT%"=="hermes" goto :agent_hermes
 if /i "%AGENT%"=="opencode" goto :agent_opencode
-set "SAY=error: unknown agent '%AGENT%'; choose one of: devin, claude, pi, hermes, opencode"
+if /i "%AGENT%"=="codex" goto :agent_codex
+if /i "%AGENT%"=="codex-cli" goto :agent_codex
+if /i "%AGENT%"=="gemini" goto :agent_gemini
+if /i "%AGENT%"=="gemini-cli" goto :agent_gemini
+set "SAY=error: unknown agent '%AGENT%'; choose one of: devin, claude, pi, hermes, opencode, codex, gemini"
 call :say_err
 call :usage
 exit /b 1
@@ -55,40 +60,46 @@ exit /b 1
 set "AGENT_LABEL=Devin"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=0"
-set "HERMES_SOUL_BLOCK=0"
-set "OPENCODE_AGENTS_BLOCK=0"
 goto :agent_ready
 
 :agent_claude
 set "AGENT_LABEL=Claude Code"
 set "NEEDS_CLAUDE_SHIM=1"
 set "PI_APPEND_PROFILE=0"
-set "HERMES_SOUL_BLOCK=0"
-set "OPENCODE_AGENTS_BLOCK=0"
 goto :agent_ready
 
 :agent_pi
 set "AGENT_LABEL=Pi"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=1"
-set "HERMES_SOUL_BLOCK=0"
-set "OPENCODE_AGENTS_BLOCK=0"
 goto :agent_ready
 
 :agent_hermes
 set "AGENT_LABEL=Hermes"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=0"
-set "HERMES_SOUL_BLOCK=1"
-set "OPENCODE_AGENTS_BLOCK=0"
+set "BLOCK_MODE=hermes"
 goto :agent_ready
 
 :agent_opencode
 set "AGENT_LABEL=OpenCode"
 set "NEEDS_CLAUDE_SHIM=0"
 set "PI_APPEND_PROFILE=0"
-set "HERMES_SOUL_BLOCK=0"
-set "OPENCODE_AGENTS_BLOCK=1"
+set "BLOCK_MODE=opencode"
+goto :agent_ready
+
+:agent_codex
+set "AGENT_LABEL=Codex CLI"
+set "NEEDS_CLAUDE_SHIM=0"
+set "PI_APPEND_PROFILE=0"
+set "BLOCK_MODE=codex"
+goto :agent_ready
+
+:agent_gemini
+set "AGENT_LABEL=Gemini CLI"
+set "NEEDS_CLAUDE_SHIM=0"
+set "PI_APPEND_PROFILE=0"
+set "BLOCK_MODE=gemini"
 goto :agent_ready
 
 :agent_ready
@@ -103,21 +114,36 @@ call :resolve_default_target || exit /b 1
 :target_ready
 if "%TARGET_ROOT:~-1%"=="\" set "TARGET_ROOT=%TARGET_ROOT:~0,-1%"
 if not defined TARGET_ROOT (
-  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude, C:\Users\you\.pi\agent, or C:\Users\you\.config\opencode"
+  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude, C:\Users\you\.pi\agent, C:\Users\you\.config\opencode, C:\Users\you\.codex, or C:\Users\you\.gemini"
   call :say_err
   exit /b 1
 )
 if "%TARGET_ROOT%"=="\" (
-  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude, C:\Users\you\.pi\agent, or C:\Users\you\.config\opencode"
+  set "SAY=error: refusing to use the filesystem root as the target root; pass a real directory like C:\Users\you\.claude, C:\Users\you\.pi\agent, C:\Users\you\.config\opencode, C:\Users\you\.codex, or C:\Users\you\.gemini"
   call :say_err
   exit /b 1
 )
 if "%TARGET_ROOT:~-1%"==":" (
-  set "SAY=error: refusing to use a drive root as the target root; pass a real directory like C:\Users\you\.claude, C:\Users\you\.pi\agent, or C:\Users\you\.config\opencode"
+  set "SAY=error: refusing to use a drive root as the target root; pass a real directory like C:\Users\you\.claude, C:\Users\you\.pi\agent, C:\Users\you\.config\opencode, C:\Users\you\.codex, or C:\Users\you\.gemini"
   call :say_err
   exit /b 1
 )
 
+if "%BLOCK_MODE%"=="codex" goto :resolve_skills_codex
+set "TARGET_SKILLS=%TARGET_ROOT%\skills"
+goto :skills_ready
+
+:resolve_skills_codex
+if not defined USERPROFILE (
+  set "SAY=error: USERPROFILE is not set, so the Codex skills directory cannot be resolved."
+  call :say_err
+  set "SAY=       Codex reads user skills from %%USERPROFILE%%\.agents\skills, independent of CODEX_HOME and the target root."
+  call :say_err
+  exit /b 1
+)
+set "TARGET_SKILLS=%USERPROFILE%\.agents\skills"
+
+:skills_ready
 set "AGENTS_SRC=%SCRIPT_DIR%protocol\AGENTS.md"
 if not exist "%AGENTS_SRC%" (
   set "SAY=error: source file not found: %AGENTS_SRC%"
@@ -134,11 +160,17 @@ set "SAY=  repo:   %SCRIPT_DIR%"
 call :say
 set "SAY=  target: %TARGET_ROOT%"
 call :say
+if not "%TARGET_SKILLS%"=="%TARGET_ROOT%\skills" (
+  set "SAY=  skills: %TARGET_SKILLS%"
+  call :say
+)
 echo.
 
 call :ensure_dir "%TARGET_ROOT%" || exit /b 1
-if "%HERMES_SOUL_BLOCK%"=="1" goto :hermes_protocol
-if "%OPENCODE_AGENTS_BLOCK%"=="1" goto :opencode_agents
+if "%BLOCK_MODE%"=="hermes" goto :hermes_protocol
+if "%BLOCK_MODE%"=="opencode" goto :opencode_agents
+if "%BLOCK_MODE%"=="codex" goto :codex_agents
+if "%BLOCK_MODE%"=="gemini" goto :gemini_context
 copy /Y "%AGENTS_SRC%" "%TARGET_ROOT%\AGENTS.md" >nul
 if errorlevel 1 (
   set "SAY=error: could not write %TARGET_ROOT%\AGENTS.md"
@@ -157,15 +189,35 @@ if "%NEEDS_CLAUDE_SHIM%"=="1" (
 goto :skills_setup
 
 :hermes_protocol
-call :install_hermes_soul || exit /b 1
+set "BLOCK_HELPER_DESC=Hermes SOUL.md block"
+set "BLOCK_HELPER_HINT=Hermes on Windows requires PowerShell; install or enable it, then re-run the installer."
+set "BLOCK_TARGET_FILE=%TARGET_ROOT%\SOUL.md"
+call :install_blocks || exit /b 1
 goto :skills_setup
 
 :opencode_agents
-call :install_opencode_agents || exit /b 1
+set "BLOCK_HELPER_DESC=OpenCode AGENTS.md blocks"
+set "BLOCK_HELPER_HINT=OpenCode on Windows requires PowerShell; install or enable it, then re-run the installer."
+set "BLOCK_TARGET_FILE=%TARGET_ROOT%\AGENTS.md"
+call :install_blocks || exit /b 1
+goto :skills_setup
+
+:codex_agents
+set "BLOCK_HELPER_DESC=Codex AGENTS.md blocks"
+set "BLOCK_HELPER_HINT=Codex on Windows requires PowerShell; install or enable it, then re-run the installer."
+set "BLOCK_TARGET_FILE=%TARGET_ROOT%\AGENTS.md"
+call :install_blocks || exit /b 1
+call :warn_codex_override
+goto :skills_setup
+
+:gemini_context
+set "BLOCK_HELPER_DESC=Gemini CLI GEMINI.md blocks"
+set "BLOCK_HELPER_HINT=Gemini CLI on Windows requires PowerShell; install or enable it, then re-run the installer."
+set "BLOCK_TARGET_FILE=%TARGET_ROOT%\GEMINI.md"
+call :install_blocks || exit /b 1
 goto :skills_setup
 
 :skills_setup
-set "TARGET_SKILLS=%TARGET_ROOT%\skills"
 set "MANIFEST=%TARGET_SKILLS%\.tenacior-managed"
 set "OLD_MANIFEST=%TARGET_SKILLS%\.rigiity-managed"
 call :ensure_dir "%TARGET_SKILLS%" || exit /b 1
@@ -257,6 +309,8 @@ echo   claude   Claude Code; default %%USERPROFILE%%\.claude, or %%CLAUDE_CONFIG
 echo   pi       Pi coding agent; default %%USERPROFILE%%\.pi\agent, or %%PI_CODING_AGENT_DIR%% when set
 echo   hermes   Hermes Agent; default %%LOCALAPPDATA%%\hermes, or %%HERMES_HOME%% when set
 echo   opencode OpenCode; default %%USERPROFILE%%\.config\opencode, or %%OPENCODE_CONFIG_DIR%% / %%XDG_CONFIG_HOME%%\opencode when set
+echo   codex    Codex CLI; default %%USERPROFILE%%\.codex, or %%CODEX_HOME%% when set; skills in %%USERPROFILE%%\.agents\skills; alias codex-cli
+echo   gemini   Gemini CLI; default %%USERPROFILE%%\.gemini, or %%GEMINI_CLI_HOME%%\.gemini when set; alias gemini-cli
 echo.
 echo Arguments:
 echo   agent        Which agent to install for.
@@ -268,6 +322,8 @@ echo   install.bat claude
 echo   install.bat pi
 echo   install.bat hermes
 echo   install.bat opencode
+echo   install.bat codex
+echo   install.bat gemini
 echo   install.bat claude C:\Users\you\.claude
 exit /b 0
 
@@ -275,6 +331,10 @@ exit /b 0
 if /i "%AGENT%"=="opencode" goto :resolve_opencode_target
 if /i "%AGENT%"=="hermes" goto :resolve_hermes_target
 if /i "%AGENT%"=="pi" goto :resolve_pi_target
+if /i "%AGENT%"=="codex" goto :resolve_codex_target
+if /i "%AGENT%"=="codex-cli" goto :resolve_codex_target
+if /i "%AGENT%"=="gemini" goto :resolve_gemini_target
+if /i "%AGENT%"=="gemini-cli" goto :resolve_gemini_target
 if "%NEEDS_CLAUDE_SHIM%"=="1" goto :resolve_claude_target
 if not defined APPDATA (
   set "SAY=error: APPDATA is not set, so the default Devin config directory cannot be resolved."
@@ -398,6 +458,60 @@ if not defined OPENCODE_AGENT_DIR (
 )
 exit /b 0
 
+:resolve_codex_target
+if defined CODEX_HOME goto :resolve_codex_env
+if not defined USERPROFILE (
+  set "SAY=error: neither CODEX_HOME nor USERPROFILE is set, so the default Codex config directory cannot be resolved."
+  call :say_err
+  set "SAY=       Pass the target root as the second argument, e.g.: install.bat codex C:\Users\you\.codex"
+  call :say_err
+  exit /b 1
+)
+set "TARGET_ROOT=%USERPROFILE%\.codex"
+exit /b 0
+
+:resolve_codex_env
+set "CODEX_AGENT_DIR=%CODEX_HOME%"
+set "CODEX_AGENT_DIR=%CODEX_AGENT_DIR:/=\%"
+:resolve_codex_trim
+if not defined CODEX_AGENT_DIR goto :resolve_codex_trimmed
+if "%CODEX_AGENT_DIR:~-1%"=="\" (
+  set "CODEX_AGENT_DIR=%CODEX_AGENT_DIR:~0,-1%"
+  goto :resolve_codex_trim
+)
+:resolve_codex_trimmed
+set "TARGET_ROOT=%CODEX_AGENT_DIR%"
+exit /b 0
+
+:resolve_gemini_target
+if defined GEMINI_CLI_HOME goto :resolve_gemini_env
+if not defined USERPROFILE (
+  set "SAY=error: neither GEMINI_CLI_HOME nor USERPROFILE is set, so the default Gemini CLI config directory cannot be resolved."
+  call :say_err
+  set "SAY=       Pass the target root as the second argument, e.g.: install.bat gemini C:\Users\you\.gemini"
+  call :say_err
+  exit /b 1
+)
+set "TARGET_ROOT=%USERPROFILE%\.gemini"
+exit /b 0
+
+:resolve_gemini_env
+set "GEMINI_AGENT_HOME=%GEMINI_CLI_HOME%"
+set "GEMINI_AGENT_HOME=%GEMINI_AGENT_HOME:/=\%"
+:resolve_gemini_trim
+if not defined GEMINI_AGENT_HOME goto :resolve_gemini_trimmed
+if "%GEMINI_AGENT_HOME:~-1%"=="\" (
+  set "GEMINI_AGENT_HOME=%GEMINI_AGENT_HOME:~0,-1%"
+  goto :resolve_gemini_trim
+)
+:resolve_gemini_trimmed
+if not defined GEMINI_AGENT_HOME (
+  set "TARGET_ROOT=\.gemini"
+) else (
+  set "TARGET_ROOT=%GEMINI_AGENT_HOME%\.gemini"
+)
+exit /b 0
+
 :resolve_claude_target
 if defined CLAUDE_CONFIG_DIR goto :resolve_claude_config_dir
 if not defined USERPROFILE (
@@ -497,39 +611,24 @@ if exist "%TARGET_ROOT%\AGENTS.override.md" if not exist "%TARGET_ROOT%\AGENTS.o
 )
 exit /b 0
 
-:install_hermes_soul
-set "BLOCK_HELPER_DESC=Hermes SOUL.md block"
-set "BLOCK_HELPER_HINT=Hermes on Windows requires PowerShell; install or enable it, then re-run the installer."
+:warn_codex_override
+if exist "%TARGET_ROOT%\AGENTS.override.md" if not exist "%TARGET_ROOT%\AGENTS.override.md\" (
+  set "SAY=warning: %TARGET_ROOT%\AGENTS.override.md exists; Codex reads it instead of AGENTS.md in that directory"
+  call :say_err
+)
+exit /b 0
+
+:install_blocks
 call :check_block_helper || exit /b 1
-set "TENACIOR_BLOCK_MODE=hermes"
-set "TENACIOR_BLOCK_TARGET=%TARGET_ROOT%\SOUL.md"
+set "TENACIOR_BLOCK_MODE=%BLOCK_MODE%"
+set "TENACIOR_BLOCK_TARGET=%BLOCK_TARGET_FILE%"
 set "TENACIOR_AGENTS_SRC=%AGENTS_SRC%"
 set "TENACIOR_LOCAL_SRC=%SCRIPT_DIR%protocol\AGENTS.local.md"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%install-blocks.ps1"
-if not errorlevel 1 goto :hermes_soul_done
-set "SAY=error: could not install the Tenacior protocol into %TARGET_ROOT%\SOUL.md"
+if not errorlevel 1 exit /b 0
+set "SAY=error: could not install the Tenacior protocol into %BLOCK_TARGET_FILE%"
 call :say_err
 exit /b 1
-
-:hermes_soul_done
-exit /b 0
-
-:install_opencode_agents
-set "BLOCK_HELPER_DESC=OpenCode AGENTS.md blocks"
-set "BLOCK_HELPER_HINT=OpenCode on Windows requires PowerShell; install or enable it, then re-run the installer."
-call :check_block_helper || exit /b 1
-set "TENACIOR_BLOCK_MODE=opencode"
-set "TENACIOR_BLOCK_TARGET=%TARGET_ROOT%\AGENTS.md"
-set "TENACIOR_AGENTS_SRC=%AGENTS_SRC%"
-set "TENACIOR_LOCAL_SRC=%SCRIPT_DIR%protocol\AGENTS.local.md"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%install-blocks.ps1"
-if not errorlevel 1 goto :opencode_agents_done
-set "SAY=error: could not install the Tenacior protocol into %TARGET_ROOT%\AGENTS.md"
-call :say_err
-exit /b 1
-
-:opencode_agents_done
-exit /b 0
 
 :check_block_helper
 if exist "%SCRIPT_DIR%install-blocks.ps1" goto :block_helper_found
