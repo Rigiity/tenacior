@@ -11,7 +11,7 @@ Day-to-day behavior rules live in the always-on `AGENTS.md`; this skill carries 
 
 ## Skill index
 
-Invoke the matching skill when its situation comes up:
+Invoke the matching skill when its situation comes up. If the skill is already loaded in the current context, follow its instructions directly instead of invoking it again, since reloading wastes context.
 
 | Situation | Skill |
 |---|---|
