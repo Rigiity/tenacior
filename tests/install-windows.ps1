@@ -1218,6 +1218,15 @@ try {
   if ($script:Failed -eq $before) { Pass 'skip comma list omits skills and manifest entries' }
 
   $before = $script:Failed
+  $skipAfter = New-TestDir 'skip-after'
+  $r = Invoke-Installer $copySkip @('devin', '--skip', 'math,review', $skipAfter)
+  Assert-True ($r.ExitCode -eq 0) "skip before target exited $($r.ExitCode): $($r.Output)"
+  Assert-NoFile (Join-Path $skipAfter 'skills\math') 'skip before target math not omitted'
+  Assert-NoFile (Join-Path $skipAfter 'skills\review') 'skip before target review not omitted'
+  Assert-FileExists (Join-Path $skipAfter 'skills\tenacior\SKILL.md') 'skip before target tenacior missing'
+  if ($script:Failed -eq $before) { Pass 'unquoted comma list before target' }
+
+  $before = $script:Failed
   $skipRepeat = New-TestDir 'skip-repeat'
   $r = Invoke-Installer $copySkip @('--skip', 'math', '--skip', 'review', 'devin', $skipRepeat)
   Assert-True ($r.ExitCode -eq 0) "repeatable skip exited $($r.ExitCode): $($r.Output)"

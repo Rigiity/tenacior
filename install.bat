@@ -17,6 +17,7 @@ set "POSITIONAL_COUNT=0"
 set "SKIP_LIST="
 set "SKIP_DISPLAY="
 set "SKIP_COUNT=0"
+set "SKIP_EXTRA_ALLOWED="
 set "REPO_SKILLS="
 set "REPO_SKILL_KEYS="
 set "AGENT_KEY="
@@ -61,7 +62,7 @@ set "SKIP_VALUE=%~1"
 shift
 call :process_skip_value
 if errorlevel 1 exit /b 1
-goto :parse_args
+goto :consume_extra_skip
 
 :parse_skip_equals
 set "SKIP_VALUE=%ARG:~7%"
@@ -73,7 +74,21 @@ if not defined SKIP_VALUE (
 shift
 call :process_skip_value
 if errorlevel 1 exit /b 1
-goto :parse_args
+
+:consume_extra_skip
+if not defined SKIP_EXTRA_ALLOWED goto :parse_args
+set "RAW_ARG=%1"
+if not defined RAW_ARG goto :parse_args
+set "ARG=%~1"
+if not defined ARG goto :parse_args
+if "%ARG:~0,1%"=="-" goto :parse_args
+set "SKIP_CANDIDATE=%ARG%"
+call :is_repo_skill
+if not defined IS_REPO_SKILL goto :parse_args
+call :add_skip_skill
+if errorlevel 1 exit /b 1
+shift
+goto :consume_extra_skip
 
 :parse_dash
 if "%POSITIONAL_COUNT%"=="0" (
@@ -110,6 +125,10 @@ if %POSITIONAL_COUNT%==0 (
 if %POSITIONAL_COUNT% GTR 2 (
   set "SAY=error: too many arguments; this installer takes at most two: an agent and an optional target root"
   call :say_err
+  if %SKIP_COUNT% GTR 0 (
+    set "SAY=       If you passed a comma-separated --skip list, check the skill names or quote the list on Windows."
+    call :say_err
+  )
   call :usage
   exit /b 1
 )
@@ -461,6 +480,8 @@ exit /b 0
 :process_skip_value
 set "SKIP_REST=%SKIP_VALUE%"
 set "SKIP_FOUND=0"
+set "SKIP_EXTRA_ALLOWED="
+if "%SKIP_VALUE%"=="%SKIP_VALUE:,=%" set "SKIP_EXTRA_ALLOWED=1"
 :skip_value_loop
 if not defined SKIP_REST goto :skip_value_done
 if "%SKIP_REST:~0,1%"=="," (
@@ -493,6 +514,20 @@ if "%SKIP_FOUND%"=="0" (
 )
 exit /b 0
 
+:is_repo_skill
+set "IS_REPO_SKILL="
+if not defined SKIP_CANDIDATE exit /b 0
+set "SKIP_PROBE=%SKIP_CANDIDATE:\=%"
+if not "%SKIP_PROBE%"=="%SKIP_CANDIDATE%" exit /b 0
+set "SKIP_PROBE=%SKIP_CANDIDATE:/=%"
+if not "%SKIP_PROBE%"=="%SKIP_CANDIDATE%" exit /b 0
+if "%SKIP_CANDIDATE%"=="." exit /b 0
+if "%SKIP_CANDIDATE%"==".." exit /b 0
+if not defined REPO_SKILL_KEYS exit /b 0
+call set "SKIP_PROBE=%%REPO_SKILL_KEYS:,%SKIP_CANDIDATE%,=%%"
+if /i not "%SKIP_PROBE%"=="%REPO_SKILL_KEYS%" set "IS_REPO_SKILL=1"
+exit /b 0
+
 :add_skip_skill
 if not defined SKIP_CANDIDATE exit /b 0
 if /i "%SKIP_CANDIDATE%"=="tenacior" (
@@ -502,15 +537,8 @@ if /i "%SKIP_CANDIDATE%"=="tenacior" (
   call :say_err
   exit /b 1
 )
-set "SKIP_PROBE=%SKIP_CANDIDATE:\=%"
-if not "%SKIP_PROBE%"=="%SKIP_CANDIDATE%" goto :skip_unknown
-set "SKIP_PROBE=%SKIP_CANDIDATE:/=%"
-if not "%SKIP_PROBE%"=="%SKIP_CANDIDATE%" goto :skip_unknown
-if "%SKIP_CANDIDATE%"=="." goto :skip_unknown
-if "%SKIP_CANDIDATE%"==".." goto :skip_unknown
-if not defined REPO_SKILL_KEYS goto :skip_unknown
-call set "SKIP_PROBE=%%REPO_SKILL_KEYS:,%SKIP_CANDIDATE%,=%%"
-if /i "%SKIP_PROBE%"=="%REPO_SKILL_KEYS%" goto :skip_unknown
+call :is_repo_skill
+if not defined IS_REPO_SKILL goto :skip_unknown
 if not defined SKIP_LIST goto :add_skip_first
 call set "SKIP_PROBE=%%SKIP_LIST:,%SKIP_CANDIDATE%,=%%"
 if /i not "%SKIP_PROBE%"=="%SKIP_LIST%" exit /b 0
