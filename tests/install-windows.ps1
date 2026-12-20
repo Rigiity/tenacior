@@ -395,6 +395,8 @@ try {
   Assert-True ($r.Output.Contains('OpenCode')) 'help missing opencode'
   Assert-True ($r.Output.Contains('Codex CLI')) 'help missing codex'
   Assert-True ($r.Output.Contains('Gemini CLI')) 'help missing gemini'
+  Assert-True ($r.Output.Contains('--skip <skill[,skill...]>')) 'help missing --skip'
+  Assert-True ($r.Output.Contains('cannot be skipped')) 'help missing tenacior unskippable note'
   if ($script:Failed -eq $before) { Pass 'help' }
 
   $before = $script:Failed
@@ -1197,6 +1199,150 @@ try {
   Assert-True ($r.ExitCode -eq 0) "path with spaces exited $($r.ExitCode): $($r.Output)"
   Assert-FileExists (Join-Path $spaceTarget 'AGENTS.md') 'space path AGENTS.md missing'
   if ($script:Failed -eq $before) { Pass 'target path with spaces' }
+
+  $before = $script:Failed
+  $copySkip = Copy-Repo 'repo-skip'
+  $skipTarget = New-TestDir 'skip-basic'
+  $r = Invoke-Installer $copySkip @('devin', $skipTarget, '--skip', 'math,review')
+  Assert-True ($r.ExitCode -eq 0) "skip install exited $($r.ExitCode): $($r.Output)"
+  Assert-NoFile (Join-Path $skipTarget 'skills\math') 'skip math not omitted'
+  Assert-NoFile (Join-Path $skipTarget 'skills\review') 'skip review not omitted'
+  Assert-FileExists (Join-Path $skipTarget 'skills\tenacior\SKILL.md') 'skip tenacior missing'
+  Assert-FileExists (Join-Path $skipTarget 'skills\steps\SKILL.md') 'skip steps missing'
+  Assert-Contains (Join-Path $skipTarget 'skills\.tenacior-managed') 'tenacior' 'skip manifest missing tenacior'
+  Assert-Contains (Join-Path $skipTarget 'skills\.tenacior-managed') 'steps' 'skip manifest missing steps'
+  Assert-NotContains (Join-Path $skipTarget 'skills\.tenacior-managed') 'math' 'skip manifest contains math'
+  Assert-NotContains (Join-Path $skipTarget 'skills\.tenacior-managed') 'review' 'skip manifest contains review'
+  Assert-True ($r.Output.Contains('2 skipped')) 'skip summary count missing'
+  Assert-True ($r.Output.Contains('skipped: math, review')) 'skip summary list missing'
+  if ($script:Failed -eq $before) { Pass 'skip comma list omits skills and manifest entries' }
+
+  $before = $script:Failed
+  $skipRepeat = New-TestDir 'skip-repeat'
+  $r = Invoke-Installer $copySkip @('--skip', 'math', '--skip', 'review', 'devin', $skipRepeat)
+  Assert-True ($r.ExitCode -eq 0) "repeatable skip exited $($r.ExitCode): $($r.Output)"
+  Assert-NoFile (Join-Path $skipRepeat 'skills\math') 'repeatable skip math not omitted'
+  Assert-NoFile (Join-Path $skipRepeat 'skills\review') 'repeatable skip review not omitted'
+  Assert-FileExists (Join-Path $skipRepeat 'skills\tenacior\SKILL.md') 'repeatable skip tenacior missing'
+  Assert-NotContains (Join-Path $skipRepeat 'skills\.tenacior-managed') 'math' 'repeatable skip manifest contains math'
+  Assert-NotContains (Join-Path $skipRepeat 'skills\.tenacior-managed') 'review' 'repeatable skip manifest contains review'
+  if ($script:Failed -eq $before) { Pass 'repeatable --skip before agent' }
+
+  $before = $script:Failed
+  $skipEquals = New-TestDir 'skip-equals'
+  $r = Invoke-Installer $copySkip @('devin', '--skip=math,review', $skipEquals)
+  Assert-True ($r.ExitCode -eq 0) "--skip= exited $($r.ExitCode): $($r.Output)"
+  Assert-NoFile (Join-Path $skipEquals 'skills\math') '--skip= math not omitted'
+  Assert-NoFile (Join-Path $skipEquals 'skills\review') '--skip= review not omitted'
+  if ($script:Failed -eq $before) { Pass '--skip=value form' }
+
+  $before = $script:Failed
+  $skipSpaces = New-TestDir 'skip-spaces'
+  $r = Invoke-Installer $copySkip @('devin', $skipSpaces, '--skip', ' math , review ')
+  Assert-True ($r.ExitCode -eq 0) "skip whitespace exited $($r.ExitCode): $($r.Output)"
+  Assert-NoFile (Join-Path $skipSpaces 'skills\math') 'skip whitespace math not omitted'
+  Assert-NoFile (Join-Path $skipSpaces 'skills\review') 'skip whitespace review not omitted'
+  if ($script:Failed -eq $before) { Pass 'skip list trims whitespace' }
+
+  $before = $script:Failed
+  $skipDup = New-TestDir 'skip-dup'
+  $r = Invoke-Installer $copySkip @('devin', $skipDup, '--skip', 'math,math', '--skip', 'math')
+  Assert-True ($r.ExitCode -eq 0) "duplicate skip exited $($r.ExitCode): $($r.Output)"
+  Assert-NoFile (Join-Path $skipDup 'skills\math') 'duplicate skip math not omitted'
+  Assert-True ($r.Output.Contains('1 skipped')) 'duplicate skip count wrong'
+  Assert-True ($r.Output.Contains('skipped: math')) 'duplicate skip list wrong'
+  if ($script:Failed -eq $before) { Pass 'duplicate skip names are deduplicated' }
+
+  $before = $script:Failed
+  $r = Invoke-Installer $copySkip @('devin', $skipTarget)
+  Assert-True ($r.ExitCode -eq 0) "restore install exited $($r.ExitCode): $($r.Output)"
+  Assert-FileExists (Join-Path $skipTarget 'skills\math\SKILL.md') 'restore math missing'
+  Assert-FileExists (Join-Path $skipTarget 'skills\review\SKILL.md') 'restore review missing'
+  Assert-Contains (Join-Path $skipTarget 'skills\.tenacior-managed') 'math' 'restore manifest missing math'
+  Assert-Contains (Join-Path $skipTarget 'skills\.tenacior-managed') 'review' 'restore manifest missing review'
+  if ($script:Failed -eq $before) { Pass 'rerun without --skip restores skipped skills' }
+
+  $before = $script:Failed
+  $r = Invoke-Installer $copySkip @('devin', $skipTarget, '--skip', 'math')
+  Assert-True ($r.ExitCode -eq 0) "managed skip prune exited $($r.ExitCode): $($r.Output)"
+  Assert-NoFile (Join-Path $skipTarget 'skills\math') 'managed skip math not removed'
+  Assert-FileExists (Join-Path $skipTarget 'skills\review\SKILL.md') 'managed skip removed review'
+  Assert-NotContains (Join-Path $skipTarget 'skills\.tenacior-managed') 'math' 'managed skip manifest contains math'
+  Assert-Contains (Join-Path $skipTarget 'skills\.tenacior-managed') 'review' 'managed skip manifest missing review'
+  if ($script:Failed -eq $before) { Pass 'skipping managed skill removes it and manifest entry' }
+
+  $before = $script:Failed
+  $userMath = Join-Path $skipTarget 'skills\math'
+  New-Item -ItemType Directory -Path $userMath -Force | Out-Null
+  [System.IO.File]::WriteAllText((Join-Path $userMath 'SKILL.md'), "user math`r`n")
+  $r = Invoke-Installer $copySkip @('devin', $skipTarget, '--skip', 'math')
+  Assert-True ($r.ExitCode -eq 0) "user-owned skip exited $($r.ExitCode): $($r.Output)"
+  Assert-Contains (Join-Path $userMath 'SKILL.md') 'user math' 'user-owned skill modified'
+  Assert-NotContains (Join-Path $skipTarget 'skills\.tenacior-managed') 'math' 'user-owned skip manifest contains math'
+  if ($script:Failed -eq $before) { Pass 'skipping leaves user-owned skill directory untouched' }
+
+  $before = $script:Failed
+  $skipUnknownTarget = Join-Path $TempRoot 'skip-unknown'
+  $r = Invoke-Installer $copySkip @('devin', $skipUnknownTarget, '--skip', 'nope')
+  Assert-True ($r.ExitCode -ne 0) 'unknown skip skill should fail'
+  Assert-True ($r.Output.Contains("unknown skill 'nope' in --skip")) 'unknown skip error missing'
+  Assert-True ($r.Output.Contains('available skills:')) 'unknown skip available skills missing'
+  Assert-True ($r.Output.Contains('tenacior')) 'unknown skip list missing tenacior'
+  Assert-NoFile $skipUnknownTarget 'unknown skip target should not exist'
+  if ($script:Failed -eq $before) { Pass 'unknown skip skill fails before writing' }
+
+  $before = $script:Failed
+  $skipTenaciorTarget = Join-Path $TempRoot 'skip-tenacior'
+  $r = Invoke-Installer $copySkip @('devin', $skipTenaciorTarget, '--skip', 'math,tenacior')
+  Assert-True ($r.ExitCode -ne 0) 'skipping tenacior should fail'
+  Assert-True ($r.Output.Contains("the 'tenacior' skill cannot be skipped")) 'tenacior unskippable error missing'
+  Assert-True ($r.Output.Contains('required for the pack to function')) 'tenacior unskippable reason missing'
+  Assert-NoFile $skipTenaciorTarget 'tenacior skip target should not exist'
+  if ($script:Failed -eq $before) { Pass 'tenacior skill cannot be skipped' }
+
+  $before = $script:Failed
+  $badSkipCases = @(
+    @{ Name = 'empty'; Args = @('--skip', '') },
+    @{ Name = 'missing'; Args = @('--skip') },
+    @{ Name = 'equals'; Args = @('--skip=') },
+    @{ Name = 'whitespace'; Args = @('--skip', ' ') },
+    @{ Name = 'commas'; Args = @('--skip', ',') }
+  )
+  foreach ($skipCase in $badSkipCases) {
+    $badSkipTarget = Join-Path $TempRoot ('skip-bad-' + $skipCase.Name)
+    $installArgs = @('devin', $badSkipTarget) + $skipCase.Args
+    $r = Invoke-Installer $copySkip $installArgs
+    Assert-True ($r.ExitCode -ne 0) "empty skip ($($skipCase.Name)) should fail"
+    Assert-True ($r.Output.Contains('requires a comma-separated list of skill names')) "empty skip error missing ($($skipCase.Name))"
+    Assert-NoFile $badSkipTarget "empty skip target created ($($skipCase.Name))"
+  }
+  if ($script:Failed -eq $before) { Pass 'empty or missing --skip value fails' }
+
+  $before = $script:Failed
+  $oldSkipCodexUser = $env:USERPROFILE
+  $oldSkipCodexHome = $env:CODEX_HOME
+  $skipCodexUser = New-TestDir 'skip-codex-userprofile'
+  $skipCodexTarget = New-TestDir 'skip-codex-target'
+  try {
+    $env:USERPROFILE = $skipCodexUser
+    Remove-Item Env:CODEX_HOME -ErrorAction SilentlyContinue
+    $r = Invoke-Installer $copySkip @('codex', $skipCodexTarget, '--skip', 'math')
+    Assert-True ($r.ExitCode -eq 0) "codex skip exited $($r.ExitCode): $($r.Output)"
+    Assert-FileExists (Join-Path $skipCodexTarget 'AGENTS.md') 'codex skip AGENTS.md missing'
+    Assert-FileExists (Join-Path $skipCodexUser '.agents\skills\tenacior\SKILL.md') 'codex skip tenacior missing'
+    Assert-NoFile (Join-Path $skipCodexUser '.agents\skills\math') 'codex skip math not omitted'
+    Assert-NotContains (Join-Path $skipCodexUser '.agents\skills\.tenacior-managed') 'math' 'codex skip manifest contains math'
+  } finally {
+    if ($null -eq $oldSkipCodexUser) { Remove-Item Env:USERPROFILE -ErrorAction SilentlyContinue } else { $env:USERPROFILE = $oldSkipCodexUser }
+    if ($null -eq $oldSkipCodexHome) { Remove-Item Env:CODEX_HOME -ErrorAction SilentlyContinue } else { $env:CODEX_HOME = $oldSkipCodexHome }
+  }
+  if ($script:Failed -eq $before) { Pass 'skip works with codex skills directory' }
+
+  $before = $script:Failed
+  $r = Invoke-Installer $copySkip @('--skip', 'math', '--help')
+  Assert-True ($r.ExitCode -eq 0) "--skip --help exited $($r.ExitCode)"
+  Assert-True ($r.Output.Contains('Usage: install.bat')) '--skip --help missing usage'
+  if ($script:Failed -eq $before) { Pass '--skip does not break --help' }
 
   $before = $script:Failed
   $copyBroken = Copy-Repo 'repo-broken'

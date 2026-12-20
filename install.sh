@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tenacior protocols installer: copies the shared protocol into the selected
 # coding agent's global config directory.
-# Usage: install.sh <agent> [target-root]
+# Usage: install.sh [--skip <skill[,skill...]>]... <agent> [target-root]
 #   agents: devin, claude (alias: claude-code), pi, hermes, opencode, codex (alias: codex-cli), gemini (alias: gemini-cli)
 
 if [ -z "${BASH_VERSION:-}" ]; then
@@ -51,7 +51,7 @@ join() {
 
 usage() {
   cat <<'EOF'
-Usage: install.sh <agent> [target-root]
+Usage: install.sh [--skip <skill[,skill...]>]... <agent> [target-root]
 
 Install the Tenacior protocols into a coding agent's global config.
 
@@ -68,6 +68,13 @@ Arguments:
   agent        Which agent to install for.
   target-root  Optional override for the agent's global config directory.
 
+Options:
+  --skip <skill[,skill...]>  Skip installing specific skills; repeatable.
+                             A Tenacior-managed copy at the target is removed;
+                             user-owned skills are left untouched. The tenacior
+                             skill cannot be skipped.
+  -h, --help                 Show this help.
+
 Examples:
   ./install.sh devin
   ./install.sh claude
@@ -77,6 +84,7 @@ Examples:
   ./install.sh codex
   ./install.sh gemini
   ./install.sh claude /tmp/claude-config
+  ./install.sh devin --skip math,review
 EOF
 }
 
@@ -89,13 +97,64 @@ for arg in "$@"; do
   esac
 done
 
-if [ "$#" -eq 0 ]; then
+AGENT=""
+RAW_TARGET=""
+TARGET_SET=0
+POSITIONAL_COUNT=0
+SKIP_VALUES=()
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --skip)
+      if [ "$#" -lt 2 ] || [ -z "$2" ]; then
+        die "--skip requires a comma-separated list of skill names, for example: --skip math,review"
+      fi
+      SKIP_VALUES+=("$2")
+      shift 2
+      ;;
+    --skip=*)
+      skip_value="${1#--skip=}"
+      if [ -z "$skip_value" ]; then
+        die "--skip requires a comma-separated list of skill names, for example: --skip math,review"
+      fi
+      SKIP_VALUES+=("$skip_value")
+      shift
+      ;;
+    -*)
+      if [ "$POSITIONAL_COUNT" -eq 0 ]; then
+        die "unknown option '$1'; supported options: --skip <skill[,skill...]>, --help"
+      fi
+      if [ "$POSITIONAL_COUNT" -eq 1 ]; then
+        die "target root '$1' starts with '-', which looks like an option; pass a real directory path (or use --skip <skill[,skill...]>)"
+      fi
+      POSITIONAL_COUNT=$((POSITIONAL_COUNT + 1))
+      shift
+      ;;
+    *)
+      case "$POSITIONAL_COUNT" in
+        0) AGENT="$1" ;;
+        1)
+          RAW_TARGET="$1"
+          TARGET_SET=1
+          ;;
+      esac
+      POSITIONAL_COUNT=$((POSITIONAL_COUNT + 1))
+      shift
+      ;;
+  esac
+done
+
+if [ "$POSITIONAL_COUNT" -eq 0 ]; then
   >&2 echo "error: no agent specified; choose one of: $AGENT_LIST"
   >&2 usage
   exit 1
 fi
+if [ "$POSITIONAL_COUNT" -gt 2 ]; then
+  >&2 echo "error: got $POSITIONAL_COUNT positional arguments, but this installer takes at most two: an agent and an optional target root"
+  >&2 usage
+  exit 1
+fi
 
-AGENT="$1"
 AGENT_KEY=""
 BLOCK_MODE=""
 BLOCK_AGENT_NAME=""
@@ -170,12 +229,6 @@ case "$AGENT" in
     exit 1
     ;;
 esac
-
-if [ "$#" -gt 2 ]; then
-  >&2 echo "error: got $# arguments, but this installer takes at most two: an agent and an optional target root"
-  >&2 usage
-  exit 1
-fi
 
 expand_tilde() {
   local path="$1"
@@ -334,14 +387,112 @@ default_target() {
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || die "could not resolve the installer's own directory; run it from the cloned repo"
 
-if [ "$#" -eq 2 ]; then
-  TARGET_ROOT="$2"
+REPO_SKILLS=()
+for dir in "$REPO_ROOT"/*/; do
+  if [ -f "$dir/SKILL.md" ]; then
+    REPO_SKILLS+=("$(basename "$dir")")
+  fi
+done
+
+trim_whitespace() {
+  local value="$1"
+  value="${value#"${value%%[![:space:]]*}"}"
+  value="${value%"${value##*[![:space:]]}"}"
+  printf '%s\n' "$value"
+}
+
+repo_has_skill() {
+  local candidate="$1" skill
+  if [ "${#REPO_SKILLS[@]}" -eq 0 ]; then
+    return 1
+  fi
+  for skill in "${REPO_SKILLS[@]}"; do
+    if [ "$skill" = "$candidate" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+SKIP_SKILLS=()
+is_skipped_skill() {
+  local candidate="$1" skill
+  if [ "${#SKIP_SKILLS[@]}" -eq 0 ]; then
+    return 1
+  fi
+  for skill in "${SKIP_SKILLS[@]}"; do
+    if [ "$skill" = "$candidate" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+add_skip_skill() {
+  local candidate="$1" available=""
+  if is_skipped_skill "$candidate"; then
+    return 0
+  fi
+  if [ "$candidate" = "tenacior" ]; then
+    die "the 'tenacior' skill cannot be skipped; it is required for the pack to function
+       remove 'tenacior' from --skip and re-run the installer"
+  fi
+  if ! repo_has_skill "$candidate"; then
+    if [ "${#REPO_SKILLS[@]}" -gt 0 ]; then
+      available="$(join "${REPO_SKILLS[@]}")"
+    else
+      available="none found in the repo"
+    fi
+    die "unknown skill '$candidate' in --skip
+       available skills: $available
+       check the spelling, or run ./install.sh --help for usage"
+  fi
+  SKIP_SKILLS+=("$candidate")
+}
+
+process_skip_value() {
+  local raw="$1" rest item added
+  rest="$raw"
+  added=0
+  while :; do
+    case "$rest" in
+      *,*)
+        item="${rest%%,*}"
+        rest="${rest#*,}"
+        ;;
+      *)
+        item="$rest"
+        rest=""
+        ;;
+    esac
+    item="$(trim_whitespace "$item")"
+    if [ -n "$item" ]; then
+      add_skip_skill "$item"
+      added=$((added + 1))
+    fi
+    if [ -z "$rest" ]; then
+      break
+    fi
+  done
+  if [ "$added" -eq 0 ]; then
+    die "--skip requires a comma-separated list of skill names, for example: --skip math,review"
+  fi
+}
+
+if [ "${#SKIP_VALUES[@]}" -gt 0 ]; then
+  for skip_raw in "${SKIP_VALUES[@]}"; do
+    process_skip_value "$skip_raw"
+  done
+fi
+
+if [ "$TARGET_SET" -eq 1 ]; then
+  TARGET_ROOT="$RAW_TARGET"
 else
-  TARGET_ROOT="$(default_target)" || die "cannot resolve the default target for $AGENT_LABEL; set HOME (and CLAUDE_CONFIG_DIR, PI_CODING_AGENT_DIR, HERMES_HOME, OPENCODE_CONFIG_DIR, XDG_CONFIG_HOME, CODEX_HOME, or GEMINI_CLI_HOME when applicable) or pass the target root as the second argument"
+  TARGET_ROOT="$(default_target)" || die "cannot resolve the default target for $AGENT_LABEL; set HOME (and CLAUDE_CONFIG_DIR, PI_CODING_AGENT_DIR, HERMES_HOME, OPENCODE_CONFIG_DIR, XDG_CONFIG_HOME, CODEX_HOME, or GEMINI_CLI_HOME when applicable) or pass the target root after the agent"
 fi
 
 if [ -z "$TARGET_ROOT" ]; then
-  die "target root is empty; pass a directory as the second argument, or leave it off to use the default for $AGENT_LABEL"
+  die "target root is empty; pass a directory after the agent, or leave it off to use the default for $AGENT_LABEL"
 fi
 case "$TARGET_ROOT" in
   -*) die "target root '$TARGET_ROOT' starts with '-', which looks like an option; pass a real directory path" ;;
@@ -691,19 +842,18 @@ if [ -f "$OLD_MANIFEST" ] && [ ! -f "$MANIFEST" ]; then
   mv "$OLD_MANIFEST" "$MANIFEST" || die "could not migrate the old skill manifest from $OLD_MANIFEST to $MANIFEST (check permissions in $TARGET_SKILLS)"
 fi
 
-skills=()
-for dir in "$REPO_ROOT"/*/; do
-  if [ -f "$dir/SKILL.md" ]; then
-    skills+=("$(basename "$dir")")
-  fi
-done
-
 pruned=()
 if [ -f "$MANIFEST" ]; then
   while IFS= read -r name || [ -n "$name" ]; do
     case "$name" in
       "" | */* | . | ..) continue ;;
     esac
+    if is_skipped_skill "$name"; then
+      if [ -d "$TARGET_SKILLS/$name" ]; then
+        rm -rf "${TARGET_SKILLS:?}/$name"
+      fi
+      continue
+    fi
     if [ -d "$TARGET_SKILLS/$name" ] && { [ ! -d "$REPO_ROOT/$name" ] || [ ! -f "$REPO_ROOT/$name/SKILL.md" ]; }; then
       rm -rf "${TARGET_SKILLS:?}/$name"
       pruned+=("$name")
@@ -713,33 +863,50 @@ fi
 
 installed=()
 updated=()
-for name in "${skills[@]}"; do
-  if [ -d "$TARGET_SKILLS/$name" ]; then
-    rm -rf "${TARGET_SKILLS:?}/$name"
-    updated+=("$name")
-  else
-    installed+=("$name")
-  fi
-  cp -a "$REPO_ROOT/$name" "$TARGET_SKILLS/$name" || die "could not install skill '$name' into $TARGET_SKILLS (check what exists at the target path and its permissions)"
-done
+if [ "${#REPO_SKILLS[@]}" -gt 0 ]; then
+  for name in "${REPO_SKILLS[@]}"; do
+    if is_skipped_skill "$name"; then
+      continue
+    fi
+    if [ -d "$TARGET_SKILLS/$name" ]; then
+      rm -rf "${TARGET_SKILLS:?}/$name"
+      updated+=("$name")
+    else
+      installed+=("$name")
+    fi
+    cp -a "$REPO_ROOT/$name" "$TARGET_SKILLS/$name" || die "could not install skill '$name' into $TARGET_SKILLS (check what exists at the target path and its permissions)"
+  done
+fi
 
 : > "$MANIFEST" || die "could not write manifest file: $MANIFEST (check permissions)"
-for name in "${skills[@]}"; do
-  echo "$name" >> "$MANIFEST"
-done
+if [ "${#REPO_SKILLS[@]}" -gt 0 ]; then
+  for name in "${REPO_SKILLS[@]}"; do
+    if is_skipped_skill "$name"; then
+      continue
+    fi
+    echo "$name" >> "$MANIFEST"
+  done
+fi
 
 if [ -f "$OLD_MANIFEST" ]; then
   rm -f "$OLD_MANIFEST" || die "could not remove the old skill manifest at $OLD_MANIFEST (check permissions in $TARGET_SKILLS)"
 fi
 
-if [ "${#skills[@]}" -eq 0 ]; then
+if [ "${#REPO_SKILLS[@]}" -eq 0 ]; then
   echo "  skills     none found in the repo (no top-level directory contains a SKILL.md)"
 else
-  echo "  skills     ${#skills[@]} in repo: ${#installed[@]} installed, ${#updated[@]} updated, ${#pruned[@]} pruned"
+  if [ "${#SKIP_SKILLS[@]}" -gt 0 ]; then
+    echo "  skills     ${#REPO_SKILLS[@]} in repo: ${#installed[@]} installed, ${#updated[@]} updated, ${#pruned[@]} pruned, ${#SKIP_SKILLS[@]} skipped"
+  else
+    echo "  skills     ${#REPO_SKILLS[@]} in repo: ${#installed[@]} installed, ${#updated[@]} updated, ${#pruned[@]} pruned"
+  fi
 fi
 if [ "${#installed[@]}" -gt 0 ]; then
   echo "             installed: $(join "${installed[@]}")"
 fi
 if [ "${#pruned[@]}" -gt 0 ]; then
   echo "             pruned: $(join "${pruned[@]}")"
+fi
+if [ "${#SKIP_SKILLS[@]}" -gt 0 ]; then
+  echo "             skipped: $(join "${SKIP_SKILLS[@]}")"
 fi

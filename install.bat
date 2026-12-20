@@ -3,7 +3,7 @@ setlocal DisableDelayedExpansion EnableExtensions
 
 rem Tenacior protocols installer: copies the shared protocol into the selected
 rem coding agent's global config directory.
-rem Usage: install.bat <agent> [target-root]
+rem Usage: install.bat [--skip <skill[,skill...]>]... <agent> [target-root]
 rem   agents: devin, claude (alias: claude-code), pi, hermes, opencode, codex (alias: codex-cli), gemini (alias: gemini-cli)
 rem Delayed expansion stays off so values containing ! survive assignment;
 rem output that embeds paths goes through :say, which enables it locally so
@@ -11,10 +11,14 @@ rem & and friends in paths cannot break the parser.
 
 set "SCRIPT_DIR=%~dp0"
 set "AGENT_LIST=devin, claude, pi, hermes, opencode, codex, gemini"
-set "RAW_AGENT=%1"
-set "AGENT=%~1"
-set "RAW_TARGET=%2"
-set "TARGET_ROOT=%~2"
+set "AGENT="
+set "TARGET_ROOT="
+set "POSITIONAL_COUNT=0"
+set "SKIP_LIST="
+set "SKIP_DISPLAY="
+set "SKIP_COUNT=0"
+set "REPO_SKILLS="
+set "REPO_SKILL_KEYS="
 set "AGENT_KEY="
 set "BLOCK_MODE="
 set "BLOCK_TARGET_NAME="
@@ -22,26 +26,95 @@ set "BLOCK_HELPER_DESC="
 set "BLOCK_HELPER_HINT="
 set "OVERRIDE_WARNING_AGENT="
 
-if not defined AGENT (
-  if defined RAW_AGENT (
-    set "SAY=error: agent is empty; choose one of: %AGENT_LIST%"
-  ) else (
-    set "SAY=error: no agent specified; choose one of: %AGENT_LIST%"
+for /d %%D in ("%SCRIPT_DIR%*") do (
+  if /i not "%%~nxD"==".git" if /i not "%%~nxD"=="protocol" if exist "%%D\SKILL.md" (
+    call :add_repo_skill "%%~nxD"
   )
+)
+
+:parse_args
+set "RAW_ARG=%1"
+if not defined RAW_ARG goto :parse_args_done
+set "ARG=%~1"
+if not defined ARG goto :parse_positional
+if "%ARG%"=="-h" goto :parse_help
+if "%ARG%"=="--help" goto :parse_help
+if "%ARG%"=="--skip" goto :parse_skip
+if "%ARG:~0,7%"=="--skip=" goto :parse_skip_equals
+if "%ARG:~0,1%"=="-" goto :parse_dash
+goto :parse_positional
+
+:parse_help
+call :usage
+exit /b 0
+
+:parse_skip
+shift
+if "%~1"=="" (
+  set "SAY=error: --skip requires a comma-separated list of skill names, for example: --skip math,review"
+  call :say_err
+  exit /b 1
+)
+if "%~1"=="-h" goto :parse_help
+if "%~1"=="--help" goto :parse_help
+set "SKIP_VALUE=%~1"
+shift
+call :process_skip_value
+if errorlevel 1 exit /b 1
+goto :parse_args
+
+:parse_skip_equals
+set "SKIP_VALUE=%ARG:~7%"
+if not defined SKIP_VALUE (
+  set "SAY=error: --skip requires a comma-separated list of skill names, for example: --skip math,review"
+  call :say_err
+  exit /b 1
+)
+shift
+call :process_skip_value
+if errorlevel 1 exit /b 1
+goto :parse_args
+
+:parse_dash
+if "%POSITIONAL_COUNT%"=="0" (
+  set "SAY=error: unknown option '%ARG%'; supported options: --skip <skill[,skill...]>, --help"
+  call :say_err
+  exit /b 1
+)
+if "%POSITIONAL_COUNT%"=="1" (
+  set "SAY=error: target root '%ARG%' starts with '-', which looks like an option; pass a real directory path (or use --skip <skill[,skill...]>)"
+  call :say_err
+  exit /b 1
+)
+set /a POSITIONAL_COUNT+=1
+shift
+goto :parse_args
+
+:parse_positional
+if "%POSITIONAL_COUNT%"=="0" (
+  set "AGENT=%ARG%"
+) else if "%POSITIONAL_COUNT%"=="1" (
+  set "TARGET_ROOT=%ARG%"
+)
+set /a POSITIONAL_COUNT+=1
+shift
+goto :parse_args
+
+:parse_args_done
+if %POSITIONAL_COUNT%==0 (
+  set "SAY=error: no agent specified; choose one of: %AGENT_LIST%"
   call :say_err
   call :usage
   exit /b 1
 )
-if "%AGENT%"=="-h" (
-  call :usage
-  exit /b 0
-)
-if "%AGENT%"=="--help" (
-  call :usage
-  exit /b 0
-)
-if not "%~3"=="" (
+if %POSITIONAL_COUNT% GTR 2 (
   set "SAY=error: too many arguments; this installer takes at most two: an agent and an optional target root"
+  call :say_err
+  call :usage
+  exit /b 1
+)
+if not defined AGENT (
+  set "SAY=error: agent is empty; choose one of: %AGENT_LIST%"
   call :say_err
   call :usage
   exit /b 1
@@ -131,8 +204,8 @@ goto :agent_ready
 
 :agent_ready
 if defined TARGET_ROOT goto :target_ready
-if defined RAW_TARGET (
-  set "SAY=error: target root is empty; pass a directory as the second argument, or leave it off to use the default for %AGENT_LABEL%"
+if %POSITIONAL_COUNT%==2 (
+  set "SAY=error: target root is empty; pass a directory after the agent, or leave it off to use the default for %AGENT_LABEL%"
   call :say_err
   exit /b 1
 )
@@ -244,17 +317,21 @@ set /a UPDATED=0
 for /d %%D in ("%SCRIPT_DIR%*") do (
   if /i not "%%~nxD"==".git" if /i not "%%~nxD"=="protocol" if exist "%%D\SKILL.md" (
     set /a TOTAL+=1
-    if exist "%TARGET_SKILLS%\%%~nxD\" (
-      set /a UPDATED+=1
-    ) else (
-      set /a INSTALLED+=1
-      set "SAY=    installed skill: %%~nxD"
-      call :say
-    )
-    robocopy "%%D" "%TARGET_SKILLS%\%%~nxD" /MIR /NFL /NDL /NJH /NJS /NP >nul
-    if errorlevel 8 (
-      call :robocopy_failed "%%~nxD" "%%D"
-      exit /b 1
+    set "CHECK_NAME=%%~nxD"
+    call :check_skipped_skill
+    if not defined IS_SKIPPED (
+      if exist "%TARGET_SKILLS%\%%~nxD\" (
+        set /a UPDATED+=1
+      ) else (
+        set /a INSTALLED+=1
+        set "SAY=    installed skill: %%~nxD"
+        call :say
+      )
+      robocopy "%%D" "%TARGET_SKILLS%\%%~nxD" /MIR /NFL /NDL /NJH /NJS /NP >nul
+      if errorlevel 8 (
+        call :robocopy_failed "%%~nxD" "%%D"
+        exit /b 1
+      )
     )
   )
 )
@@ -264,7 +341,13 @@ if exist "%MANIFEST%" dir /a:r "%MANIFEST%" >nul 2>nul
 if exist "%MANIFEST%" if not errorlevel 1 goto :manifest_write_error
 rem Reset errorlevel so a failed manifest redirect is distinguishable from earlier robocopy codes.
 cmd /c exit /b 0
-(for /d %%D in ("%SCRIPT_DIR%*") do if /i not "%%~nxD"==".git" if /i not "%%~nxD"=="protocol" if exist "%%D\SKILL.md" echo %%~nxD) > "%MANIFEST%"
+(for /d %%D in ("%SCRIPT_DIR%*") do (
+  if /i not "%%~nxD"==".git" if /i not "%%~nxD"=="protocol" if exist "%%D\SKILL.md" (
+    set "CHECK_NAME=%%~nxD"
+    call :check_skipped_skill
+    if not defined IS_SKIPPED echo %%~nxD
+  )
+)) > "%MANIFEST%"
 if errorlevel 1 goto :manifest_write_error
 if not exist "%MANIFEST%" goto :manifest_write_error
 if exist "%OLD_MANIFEST%" (
@@ -281,7 +364,15 @@ if exist "%OLD_MANIFEST%" (
 if %TOTAL%==0 (
   echo   skills     none found in the repo ^(no top-level directory contains a SKILL.md^)
 ) else (
-  echo   skills     %TOTAL% in repo: %INSTALLED% installed, %UPDATED% updated, %PRUNED% pruned
+  if %SKIP_COUNT% GTR 0 (
+    echo   skills     %TOTAL% in repo: %INSTALLED% installed, %UPDATED% updated, %PRUNED% pruned, %SKIP_COUNT% skipped
+  ) else (
+    echo   skills     %TOTAL% in repo: %INSTALLED% installed, %UPDATED% updated, %PRUNED% pruned
+  )
+)
+if %SKIP_COUNT% GTR 0 (
+  set "SAY=             skipped: %SKIP_DISPLAY%"
+  call :say
 )
 
 endlocal
@@ -307,7 +398,7 @@ endlocal
 exit /b 0
 
 :usage
-echo Usage: install.bat ^<agent^> [target-root]
+echo Usage: install.bat [--skip ^<skill[,skill...]^>]... ^<agent^> [target-root]
 echo.
 echo Install the Tenacior protocols into a coding agent's global config.
 echo.
@@ -324,6 +415,13 @@ echo Arguments:
 echo   agent        Which agent to install for.
 echo   target-root  Optional override for the agent's global config directory.
 echo.
+echo Options:
+echo   --skip ^<skill[,skill...]^>  Skip installing specific skills; repeatable.
+echo                              A Tenacior-managed copy at the target is removed;
+echo                              user-owned skills are left untouched. The tenacior
+echo                              skill cannot be skipped.
+echo   -h, --help                 Show this help.
+echo.
 echo Examples:
 echo   install.bat devin
 echo   install.bat claude
@@ -333,6 +431,121 @@ echo   install.bat opencode
 echo   install.bat codex
 echo   install.bat gemini
 echo   install.bat claude C:\Users\you\.claude
+echo   install.bat devin --skip math,review
+exit /b 0
+
+:add_repo_skill
+if defined REPO_SKILLS (
+  set "REPO_SKILLS=%REPO_SKILLS%, %~1"
+  set "REPO_SKILL_KEYS=%REPO_SKILL_KEYS%%~1,"
+) else (
+  set "REPO_SKILLS=%~1"
+  set "REPO_SKILL_KEYS=,%~1,"
+)
+exit /b 0
+
+:trim_whitespace
+:trim_whitespace_lead
+if not defined SKIP_TRIMMED exit /b 0
+if "%SKIP_TRIMMED:~0,1%"==" " (
+  set "SKIP_TRIMMED=%SKIP_TRIMMED:~1%"
+  goto :trim_whitespace_lead
+)
+:trim_whitespace_trail
+if "%SKIP_TRIMMED:~-1%"==" " (
+  set "SKIP_TRIMMED=%SKIP_TRIMMED:~0,-1%"
+  goto :trim_whitespace_trail
+)
+exit /b 0
+
+:process_skip_value
+set "SKIP_REST=%SKIP_VALUE%"
+set "SKIP_FOUND=0"
+:skip_value_loop
+if not defined SKIP_REST goto :skip_value_done
+if "%SKIP_REST:~0,1%"=="," (
+  set "SKIP_REST=%SKIP_REST:~1%"
+  goto :skip_value_loop
+)
+set "SKIP_TOKEN="
+set "SKIP_NEXT="
+for /f "tokens=1* delims=," %%A in ("%SKIP_REST%") do (
+  set "SKIP_TOKEN=%%A"
+  set "SKIP_NEXT=%%B"
+)
+if not defined SKIP_TOKEN goto :skip_value_advance
+set "SKIP_TRIMMED=%SKIP_TOKEN%"
+call :trim_whitespace
+if defined SKIP_TRIMMED (
+  set "SKIP_CANDIDATE=%SKIP_TRIMMED%"
+  call :add_skip_skill
+  if errorlevel 1 exit /b 1
+  set "SKIP_FOUND=1"
+)
+:skip_value_advance
+set "SKIP_REST=%SKIP_NEXT%"
+if defined SKIP_REST goto :skip_value_loop
+:skip_value_done
+if "%SKIP_FOUND%"=="0" (
+  set "SAY=error: --skip requires a comma-separated list of skill names, for example: --skip math,review"
+  call :say_err
+  exit /b 1
+)
+exit /b 0
+
+:add_skip_skill
+if not defined SKIP_CANDIDATE exit /b 0
+if /i "%SKIP_CANDIDATE%"=="tenacior" (
+  set "SAY=error: the 'tenacior' skill cannot be skipped; it is required for the pack to function"
+  call :say_err
+  set "SAY=       remove 'tenacior' from --skip and re-run the installer"
+  call :say_err
+  exit /b 1
+)
+set "SKIP_PROBE=%SKIP_CANDIDATE:\=%"
+if not "%SKIP_PROBE%"=="%SKIP_CANDIDATE%" goto :skip_unknown
+set "SKIP_PROBE=%SKIP_CANDIDATE:/=%"
+if not "%SKIP_PROBE%"=="%SKIP_CANDIDATE%" goto :skip_unknown
+if "%SKIP_CANDIDATE%"=="." goto :skip_unknown
+if "%SKIP_CANDIDATE%"==".." goto :skip_unknown
+if not defined REPO_SKILL_KEYS goto :skip_unknown
+call set "SKIP_PROBE=%%REPO_SKILL_KEYS:,%SKIP_CANDIDATE%,=%%"
+if /i "%SKIP_PROBE%"=="%REPO_SKILL_KEYS%" goto :skip_unknown
+if not defined SKIP_LIST goto :add_skip_first
+call set "SKIP_PROBE=%%SKIP_LIST:,%SKIP_CANDIDATE%,=%%"
+if /i not "%SKIP_PROBE%"=="%SKIP_LIST%" exit /b 0
+set "SKIP_LIST=%SKIP_LIST%%SKIP_CANDIDATE%,"
+goto :add_skip_display
+:add_skip_first
+set "SKIP_LIST=,%SKIP_CANDIDATE%,"
+:add_skip_display
+if not defined SKIP_DISPLAY goto :add_skip_display_first
+set "SKIP_DISPLAY=%SKIP_DISPLAY%, %SKIP_CANDIDATE%"
+goto :add_skip_done
+:add_skip_display_first
+set "SKIP_DISPLAY=%SKIP_CANDIDATE%"
+:add_skip_done
+set /a SKIP_COUNT+=1
+exit /b 0
+
+:skip_unknown
+set "SAY=error: unknown skill '%SKIP_CANDIDATE%' in --skip"
+call :say_err
+if defined REPO_SKILLS (
+  set "SAY=       available skills: %REPO_SKILLS%"
+) else (
+  set "SAY=       available skills: none found in the repo"
+)
+call :say_err
+set "SAY=       check the spelling, or run install.bat --help for usage"
+call :say_err
+exit /b 1
+
+:check_skipped_skill
+set "IS_SKIPPED="
+if not defined SKIP_LIST exit /b 0
+call set "SKIP_CHECK=%%SKIP_LIST:,%CHECK_NAME%,=%%"
+if /i not "%SKIP_CHECK%"=="%SKIP_LIST%" set "IS_SKIPPED=1"
 exit /b 0
 
 :resolve_default_target
@@ -351,7 +564,7 @@ exit /b 1
 if not defined APPDATA (
   set "SAY=error: APPDATA is not set, so the default Devin config directory cannot be resolved."
   call :say_err
-  set "SAY=       Pass the target root as the second argument, e.g.: install.bat devin C:\Users\you\AppData\Roaming\devin"
+  set "SAY=       Pass the target root after the agent, e.g.: install.bat devin C:\Users\you\AppData\Roaming\devin"
   call :say_err
   exit /b 1
 )
@@ -365,7 +578,7 @@ if not "%PI_CODING_AGENT_DIR:~0,1%"=="~" goto :resolve_pi_env_done
 if not defined USERPROFILE (
   set "SAY=error: PI_CODING_AGENT_DIR starts with '~' but USERPROFILE is not set, so the default Pi config directory cannot be resolved."
   call :say_err
-  set "SAY=       Pass the target root as the second argument, e.g.: install.bat pi C:\Users\you\.pi\agent"
+  set "SAY=       Pass the target root after the agent, e.g.: install.bat pi C:\Users\you\.pi\agent"
   call :say_err
   exit /b 1
 )
@@ -379,7 +592,7 @@ exit /b 0
 if not defined USERPROFILE (
   set "SAY=error: neither PI_CODING_AGENT_DIR nor USERPROFILE is set, so the default Pi config directory cannot be resolved."
   call :say_err
-  set "SAY=       Pass the target root as the second argument, e.g.: install.bat pi C:\Users\you\.pi\agent"
+  set "SAY=       Pass the target root after the agent, e.g.: install.bat pi C:\Users\you\.pi\agent"
   call :say_err
   exit /b 1
 )
@@ -392,7 +605,7 @@ if defined LOCALAPPDATA goto :resolve_hermes_localappdata
 if defined USERPROFILE goto :resolve_hermes_userprofile
 set "SAY=error: neither HERMES_HOME, LOCALAPPDATA, nor USERPROFILE is set, so the default Hermes home cannot be resolved."
 call :say_err
-set "SAY=       Pass the target root as the second argument, e.g.: install.bat hermes C:\Users\you\.hermes"
+set "SAY=       Pass the target root after the agent, e.g.: install.bat hermes C:\Users\you\.hermes"
 call :say_err
 exit /b 1
 
@@ -416,7 +629,7 @@ goto :resolve_hermes_env_done
 if defined USERPROFILE goto :resolve_hermes_tilde
 set "SAY=error: HERMES_HOME starts with '~' but USERPROFILE is not set, so the Hermes home cannot be resolved."
 call :say_err
-set "SAY=       Pass the target root as the second argument, e.g.: install.bat hermes C:\Users\you\.hermes"
+set "SAY=       Pass the target root after the agent, e.g.: install.bat hermes C:\Users\you\.hermes"
 call :say_err
 exit /b 1
 
@@ -433,7 +646,7 @@ if defined XDG_CONFIG_HOME goto :resolve_opencode_xdg_dir
 if not defined USERPROFILE (
   set "SAY=error: neither OPENCODE_CONFIG_DIR, XDG_CONFIG_HOME, nor USERPROFILE is set, so the default OpenCode config directory cannot be resolved."
   call :say_err
-  set "SAY=       Pass the target root as the second argument, e.g.: install.bat opencode C:\Users\you\.config\opencode"
+  set "SAY=       Pass the target root after the agent, e.g.: install.bat opencode C:\Users\you\.config\opencode"
   call :say_err
   exit /b 1
 )
@@ -463,7 +676,7 @@ if defined CODEX_HOME goto :resolve_codex_env
 if not defined USERPROFILE (
   set "SAY=error: neither CODEX_HOME nor USERPROFILE is set, so the default Codex config directory cannot be resolved."
   call :say_err
-  set "SAY=       Pass the target root as the second argument, e.g.: install.bat codex C:\Users\you\.codex"
+  set "SAY=       Pass the target root after the agent, e.g.: install.bat codex C:\Users\you\.codex"
   call :say_err
   exit /b 1
 )
@@ -482,7 +695,7 @@ if defined GEMINI_CLI_HOME goto :resolve_gemini_env
 if not defined USERPROFILE (
   set "SAY=error: neither GEMINI_CLI_HOME nor USERPROFILE is set, so the default Gemini CLI config directory cannot be resolved."
   call :say_err
-  set "SAY=       Pass the target root as the second argument, e.g.: install.bat gemini C:\Users\you\.gemini"
+  set "SAY=       Pass the target root after the agent, e.g.: install.bat gemini C:\Users\you\.gemini"
   call :say_err
   exit /b 1
 )
@@ -505,7 +718,7 @@ if defined CLAUDE_CONFIG_DIR goto :resolve_claude_config_dir
 if not defined USERPROFILE (
   set "SAY=error: neither CLAUDE_CONFIG_DIR nor USERPROFILE is set, so the default Claude Code config directory cannot be resolved."
   call :say_err
-  set "SAY=       Pass the target root as the second argument, e.g.: install.bat claude C:\Users\you\.claude"
+  set "SAY=       Pass the target root after the agent, e.g.: install.bat claude C:\Users\you\.claude"
   call :say_err
   exit /b 1
 )
@@ -756,6 +969,12 @@ set "PRUNE_NAME=%~1"
 if not "%PRUNE_NAME%"=="%~nx1" exit /b 0
 if "%PRUNE_NAME%"=="." exit /b 0
 if "%PRUNE_NAME%"==".." exit /b 0
+set "CHECK_NAME=%PRUNE_NAME%"
+call :check_skipped_skill
+if defined IS_SKIPPED (
+  if exist "%TARGET_SKILLS%\%PRUNE_NAME%\" rmdir /s /q "%TARGET_SKILLS%\%PRUNE_NAME%"
+  exit /b 0
+)
 if not exist "%TARGET_SKILLS%\%PRUNE_NAME%\" exit /b 0
 if exist "%SCRIPT_DIR%%PRUNE_NAME%\SKILL.md" exit /b 0
 rmdir /s /q "%TARGET_SKILLS%\%PRUNE_NAME%"

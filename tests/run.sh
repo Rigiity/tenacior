@@ -393,6 +393,8 @@ grep -qF "Hermes Agent" <<< "$LAST_OUTPUT" || fail "help missing hermes"
 grep -qF "OpenCode" <<< "$LAST_OUTPUT" || fail "help missing opencode"
 grep -qF "Codex CLI" <<< "$LAST_OUTPUT" || fail "help missing codex"
 grep -qF "Gemini CLI" <<< "$LAST_OUTPUT" || fail "help missing gemini"
+grep -qF -- "--skip <skill[,skill...]>" <<< "$LAST_OUTPUT" || fail "help missing --skip"
+grep -qF "cannot be skipped" <<< "$LAST_OUTPUT" || fail "help missing tenacior unskippable note"
 pass "help"
 
 run_install "$REPO_ROOT"
@@ -1111,6 +1113,127 @@ run_install "$copy_plain" devin "$space_target"
 [ "$LAST_STATUS" -eq 0 ] || fail "path with spaces exited $LAST_STATUS"
 assert_file "$space_target/AGENTS.md"
 pass "target path with spaces"
+
+copy_skip="$TMP_ROOT/repo-skip"
+make_repo_copy "$copy_skip"
+skip_target="$TMP_ROOT/skip-basic"
+run_install "$copy_skip" devin "$skip_target" --skip math,review
+[ "$LAST_STATUS" -eq 0 ] || fail "skip install exited $LAST_STATUS: $LAST_OUTPUT"
+assert_no_file "$skip_target/skills/math"
+assert_no_file "$skip_target/skills/review"
+assert_file "$skip_target/skills/tenacior/SKILL.md"
+assert_file "$skip_target/skills/steps/SKILL.md"
+assert_contains "$skip_target/skills/.tenacior-managed" "tenacior"
+assert_contains "$skip_target/skills/.tenacior-managed" "steps"
+assert_not_contains "$skip_target/skills/.tenacior-managed" "math"
+assert_not_contains "$skip_target/skills/.tenacior-managed" "review"
+grep -qF "2 skipped" <<< "$LAST_OUTPUT" || fail "skip summary count missing"
+grep -qF "skipped: math, review" <<< "$LAST_OUTPUT" || fail "skip summary list missing"
+pass "skip comma list omits skills and manifest entries"
+
+skip_repeat="$TMP_ROOT/skip-repeat"
+run_install "$copy_skip" --skip math --skip review devin "$skip_repeat"
+[ "$LAST_STATUS" -eq 0 ] || fail "repeatable skip exited $LAST_STATUS: $LAST_OUTPUT"
+assert_no_file "$skip_repeat/skills/math"
+assert_no_file "$skip_repeat/skills/review"
+assert_file "$skip_repeat/skills/tenacior/SKILL.md"
+assert_not_contains "$skip_repeat/skills/.tenacior-managed" "math"
+assert_not_contains "$skip_repeat/skills/.tenacior-managed" "review"
+pass "repeatable --skip before agent"
+
+skip_equals="$TMP_ROOT/skip-equals"
+run_install "$copy_skip" devin --skip=math,review "$skip_equals"
+[ "$LAST_STATUS" -eq 0 ] || fail "--skip= exited $LAST_STATUS: $LAST_OUTPUT"
+assert_no_file "$skip_equals/skills/math"
+assert_no_file "$skip_equals/skills/review"
+pass "--skip=value form"
+
+skip_spaces="$TMP_ROOT/skip-spaces"
+run_install "$copy_skip" devin "$skip_spaces" --skip " math , review "
+[ "$LAST_STATUS" -eq 0 ] || fail "skip whitespace exited $LAST_STATUS: $LAST_OUTPUT"
+assert_no_file "$skip_spaces/skills/math"
+assert_no_file "$skip_spaces/skills/review"
+pass "skip list trims whitespace"
+
+skip_dup="$TMP_ROOT/skip-dup"
+run_install "$copy_skip" devin "$skip_dup" --skip math,math --skip math
+[ "$LAST_STATUS" -eq 0 ] || fail "duplicate skip exited $LAST_STATUS: $LAST_OUTPUT"
+assert_no_file "$skip_dup/skills/math"
+grep -qF "1 skipped" <<< "$LAST_OUTPUT" || fail "duplicate skip count wrong"
+grep -qF "skipped: math" <<< "$LAST_OUTPUT" || fail "duplicate skip list wrong"
+pass "duplicate skip names are deduplicated"
+
+run_install "$copy_skip" devin "$skip_target"
+[ "$LAST_STATUS" -eq 0 ] || fail "restore install exited $LAST_STATUS: $LAST_OUTPUT"
+assert_file "$skip_target/skills/math/SKILL.md"
+assert_file "$skip_target/skills/review/SKILL.md"
+assert_contains "$skip_target/skills/.tenacior-managed" "math"
+assert_contains "$skip_target/skills/.tenacior-managed" "review"
+pass "rerun without --skip restores skipped skills"
+
+run_install "$copy_skip" devin "$skip_target" --skip math
+[ "$LAST_STATUS" -eq 0 ] || fail "managed skip prune exited $LAST_STATUS: $LAST_OUTPUT"
+assert_no_file "$skip_target/skills/math"
+assert_file "$skip_target/skills/review/SKILL.md"
+assert_not_contains "$skip_target/skills/.tenacior-managed" "math"
+assert_contains "$skip_target/skills/.tenacior-managed" "review"
+pass "skipping managed skill removes it and manifest entry"
+
+mkdir -p "$skip_target/skills/math"
+printf 'user math\n' > "$skip_target/skills/math/SKILL.md"
+run_install "$copy_skip" devin "$skip_target" --skip math
+[ "$LAST_STATUS" -eq 0 ] || fail "user-owned skip exited $LAST_STATUS: $LAST_OUTPUT"
+assert_contains "$skip_target/skills/math/SKILL.md" "user math"
+assert_not_contains "$skip_target/skills/.tenacior-managed" "math"
+pass "skipping leaves user-owned skill directory untouched"
+
+skip_unknown_target="$TMP_ROOT/skip-unknown"
+run_install "$copy_skip" devin "$skip_unknown_target" --skip nope
+[ "$LAST_STATUS" -ne 0 ] || fail "unknown skip skill should fail"
+grep -qF "unknown skill 'nope' in --skip" <<< "$LAST_OUTPUT" || fail "unknown skip error missing"
+grep -qF "available skills:" <<< "$LAST_OUTPUT" || fail "unknown skip available skills missing"
+grep -qF "tenacior" <<< "$LAST_OUTPUT" || fail "unknown skip list missing tenacior"
+assert_no_file "$skip_unknown_target"
+pass "unknown skip skill fails before writing"
+
+skip_tenacior_target="$TMP_ROOT/skip-tenacior"
+run_install "$copy_skip" devin "$skip_tenacior_target" --skip math,tenacior
+[ "$LAST_STATUS" -ne 0 ] || fail "skipping tenacior should fail"
+grep -qF "the 'tenacior' skill cannot be skipped" <<< "$LAST_OUTPUT" || fail "tenacior unskippable error missing"
+grep -qF "required for the pack to function" <<< "$LAST_OUTPUT" || fail "tenacior unskippable reason missing"
+assert_no_file "$skip_tenacior_target"
+pass "tenacior skill cannot be skipped"
+
+for bad_skip_case in empty missing equals whitespace commas; do
+  skip_bad_target="$TMP_ROOT/skip-bad-$bad_skip_case"
+  case "$bad_skip_case" in
+    empty) run_install "$copy_skip" devin "$skip_bad_target" --skip "" ;;
+    missing) run_install "$copy_skip" devin "$skip_bad_target" --skip ;;
+    equals) run_install "$copy_skip" devin "$skip_bad_target" --skip= ;;
+    whitespace) run_install "$copy_skip" devin "$skip_bad_target" --skip " " ;;
+    commas) run_install "$copy_skip" devin "$skip_bad_target" --skip "," ;;
+  esac
+  [ "$LAST_STATUS" -ne 0 ] || fail "empty skip ($bad_skip_case) should fail"
+  grep -qF "requires a comma-separated list of skill names" <<< "$LAST_OUTPUT" || fail "empty skip error missing ($bad_skip_case)"
+  assert_no_file "$skip_bad_target"
+done
+pass "empty or missing --skip value fails"
+
+codex_skip_home="$TMP_ROOT/skip-codex-home"
+codex_skip_target="$TMP_ROOT/skip-codex-target"
+mkdir -p "$codex_skip_home"
+run_install_home "$copy_skip" "$codex_skip_home" codex "$codex_skip_target" --skip math
+[ "$LAST_STATUS" -eq 0 ] || fail "codex skip exited $LAST_STATUS: $LAST_OUTPUT"
+assert_file "$codex_skip_target/AGENTS.md"
+assert_file "$codex_skip_home/.agents/skills/tenacior/SKILL.md"
+assert_no_file "$codex_skip_home/.agents/skills/math"
+assert_not_contains "$codex_skip_home/.agents/skills/.tenacior-managed" "math"
+pass "skip works with codex skills directory"
+
+run_install "$copy_skip" --skip math --help
+[ "$LAST_STATUS" -eq 0 ] || fail "--skip --help exited $LAST_STATUS"
+grep -qF "Usage: install.sh" <<< "$LAST_OUTPUT" || fail "--skip --help missing usage"
+pass "--skip does not break --help"
 
 copy_broken="$TMP_ROOT/repo-broken"
 make_repo_copy "$copy_broken"

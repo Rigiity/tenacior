@@ -107,7 +107,16 @@ The installers take an agent name and an optional target root:
 ./install.sh gemini
 ```
 
-A target root can be passed as the second argument for testing or non-default setups; for Codex it overrides the Codex home directory for `AGENTS.md`, while global skills stay in `~/.agents/skills/`.
+A target root can be passed after the agent for testing or non-default setups; for Codex it overrides the Codex home directory for `AGENTS.md`, while global skills stay in `~/.agents/skills/`.
+
+Both installers accept `--skip <skill[,skill...]>` (repeatable) to leave specific skills out of an install. For example:
+
+```text
+./install.sh devin --skip math,review
+install.bat devin --skip math,review
+```
+
+Skipped skills are not installed and are left out of the manifest. If a skipped skill was previously installed by Tenacior (listed in `.tenacior-managed`), the installer removes that copy and drops it from the manifest; a user-owned skill directory with the same name is left untouched. The `tenacior` skill cannot be skipped because the protocol requires it. Skips apply to that run only; rerunning without `--skip` installs the full set again.
 
 Each agent section below covers the paths that agent reads, what the installer writes, how the local profile is delivered, caveats, and removal steps.
 
@@ -248,7 +257,7 @@ Each agent section under [Agents](#agents) lists what the installer writes for t
 1. `git pull` this repo.
 2. Run the installer for your agent: `./install.sh devin`, `./install.sh claude`, `./install.sh pi`, `./install.sh hermes`, `./install.sh opencode`, `./install.sh codex`, or `./install.sh gemini` (or `install.bat devin` / `install.bat claude` / `install.bat pi` / `install.bat hermes` / `install.bat opencode` / `install.bat codex` / `install.bat gemini` on Windows).
 
-The installer copies `protocol/AGENTS.md` into the agent's global config, copies `protocol/AGENTS.local.md` when present, and mirrors every skill into the agent's skills directory. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. **Edits to the installed `AGENTS.md` are overwritten on update** for Devin, Claude Code, and Pi (block-based agents get their managed block updated), so keep personal instructions in `protocol/AGENTS.local.md`. A target directory can be passed as the second argument for testing or non-default setups. See each agent section under [Agents](#agents) for that agent's config paths, profile mechanism, and managed blocks.
+The installer copies `protocol/AGENTS.md` into the agent's global config, copies `protocol/AGENTS.local.md` when present, and mirrors every skill into the agent's skills directory. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. **Edits to the installed `AGENTS.md` are overwritten on update** for Devin, Claude Code, and Pi (block-based agents get their managed block updated), so keep personal instructions in `protocol/AGENTS.local.md`. If you skip skills with `--skip`, pass the same option when updating to keep them skipped; without it, the full skill set is installed again. A target directory can be passed after the agent for testing or non-default setups. See each agent section under [Agents](#agents) for that agent's config paths, profile mechanism, and managed blocks.
 
 ## Keeping agent attention
 
