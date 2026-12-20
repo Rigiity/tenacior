@@ -63,13 +63,15 @@ Tenacior gives the agent a fixed workflow with gates between stages. At the star
 4. **Verify** with `writing-tests`, `rotten-tests`, and `mutation-checks`: new or edited tests must prove real behavior and catch deliberate breakage.
 5. **Report**: close with a completion report covering definition of done, todo status, behavior, and correctness.
 
-Other skills cover debugging, refactoring, project setup, licensing, dependencies, security, incidents, commits, Git hosting, artifact signing, and more. The always-on rules live in `protocol/AGENTS.md`, the skill index in `tenacior/SKILL.md`, and each skill in its own directory.
+Other skills cover debugging, refactoring, project setup, licensing, dependencies, security, incidents, commits, Git hosting, artifact signing, math, and more. The always-on rules live in `protocol/AGENTS.md`, the skill index in `tenacior/SKILL.md`, and each skill in its own directory.
 
-Plans and reports scale with the size of the change; the gates apply either way. A direct instruction from you outranks the defaults, so you can adjust the process in the moment. The workflow is carried by instructions the agent reads, so its reliability depends on the model and on your attention. See [Keeping agent attention](#keeping-agent-attention) for the interrupt practice.
+Plans and reports scale with the size of the change; the gates apply either way. A direct instruction from you outranks the defaults, so you can adjust the process in the moment. The workflow is carried by instructions the agent reads, so its reliability depends on the model and on your attention; use a model with a context window of 200K tokens or more so the protocol and active skills fit without truncation. See [Keeping agent attention](#keeping-agent-attention) for the interrupt practice.
 
 ## Quick start
 
-Requires Git and either Bash (Linux, macOS) or Command Prompt (Windows).
+Requires Git and either Bash (Linux, macOS) or Command Prompt (Windows). Recommended: a model with a context window of 200K tokens or more, since Tenacior loads the protocol and several skills into context and smaller windows can truncate instructions.
+
+> **Before you install:** Tenacior is designed to replace/overwrite instructions in the agent's main `AGENTS.md` with `protocol/AGENTS.md`. For Devin, Claude Code, and Pi, the installer replaces that file, and rerunning it overwrites it again. Anything you want preserved belongs in `protocol/AGENTS.local.md`, which the installer delivers alongside the protocol. Hermes, OpenCode, Codex CLI, and Gemini CLI keep existing content in their host file and receive Tenacior's protocol and local profile as marked blocks.
 
 Linux, macOS, or other Unix-like systems:
 
@@ -115,7 +117,7 @@ Devin reads `AGENTS.md` and `AGENTS.local.md` directly from `~/.config/devin/` (
 
 - **Install:** `./install.sh devin` (Windows: `install.bat devin`)
 - **Writes:** `AGENTS.md`, the local profile (`AGENTS.local.md`) when present, the skill directories, and `skills/.tenacior-managed`, a manifest listing the skills Tenacior manages.
-- **Local profile:** the installer copies `protocol/AGENTS.local.md` when it exists; when it does not, an existing local profile at the target is left untouched.
+- **Local profile:** the installer copies `protocol/AGENTS.local.md` when it exists; when it does not, an existing local profile at the target is left untouched. The main `AGENTS.md` is Tenacior's file and is overwritten on every install, so put anything you want preserved in `protocol/AGENTS.local.md`.
 - **Removal:** delete `AGENTS.md` from the config directory, if it exists, delete `AGENTS.local.md` if the installer wrote it, delete the skill directories listed in `skills/.tenacior-managed`, then delete the manifest file. Keep any skills you installed yourself.
 - **Update:** `git pull`, then rerun `./install.sh devin` (Windows: `install.bat devin`).
 
@@ -135,7 +137,7 @@ Imports work anywhere in `CLAUDE.md`, so the block is appended when the file alr
 - **Aliases:** `claude`, `claude-code`
 - **Install:** `./install.sh claude` (Windows: `install.bat claude`)
 - **Writes:** `AGENTS.md`, the local profile (`AGENTS.local.md`) when present, the skill directories, and `skills/.tenacior-managed`, a manifest listing the skills Tenacior manages. It creates `CLAUDE.md` or appends a marked import block to it.
-- **Local profile:** the installer copies `protocol/AGENTS.local.md` when it exists; when it does not, an existing local profile at the target is left untouched. The `CLAUDE.md` block imports `AGENTS.local.md`; if the file is absent, the missing import is ignored.
+- **Local profile:** the installer copies `protocol/AGENTS.local.md` when it exists; when it does not, an existing local profile at the target is left untouched. The main `AGENTS.md` is Tenacior's file and is overwritten on every install (existing `CLAUDE.md` content is kept), so put anything you want preserved in `protocol/AGENTS.local.md`. The `CLAUDE.md` block imports `AGENTS.local.md`; if the file is absent, the missing import is ignored.
 - **Removal:** delete `AGENTS.md` from the config directory (`~/.claude/` or `$CLAUDE_CONFIG_DIR`), if it exists, delete `AGENTS.local.md` if the installer wrote it, remove the block from `<!-- tenacior:start -->` through `<!-- tenacior:end -->` in `CLAUDE.md` (delete the file if that block was its only content), delete the skill directories listed in `skills/.tenacior-managed`, then delete the manifest file. Keep any skills you installed yourself.
 - **Update:** `git pull`, then rerun `./install.sh claude` (Windows: `install.bat claude`).
 
@@ -146,7 +148,7 @@ Pi reads `AGENTS.md` from `~/.pi/agent/` (`%USERPROFILE%\.pi\agent\` on Windows)
 - **Aliases:** `pi`
 - **Install:** `./install.sh pi` (Windows: `install.bat pi`)
 - **Writes:** `AGENTS.md`, the local profile in `APPEND_SYSTEM.md` when present, the skill directories, and `skills/.tenacior-managed`, a manifest listing the skills Tenacior manages.
-- **Local profile:** written to `APPEND_SYSTEM.md` with a managed header; when `protocol/AGENTS.local.md` is absent, an existing local profile at the target is left untouched. An existing user-authored `APPEND_SYSTEM.md` is left untouched with a warning unless it starts with the Tenacior managed header.
+- **Local profile:** written to `APPEND_SYSTEM.md` with a managed header; when `protocol/AGENTS.local.md` is absent, an existing local profile at the target is left untouched. The main `AGENTS.md` is Tenacior's file and is overwritten on every install, so put anything you want preserved in `protocol/AGENTS.local.md`. An existing user-authored `APPEND_SYSTEM.md` is left untouched with a warning unless it starts with the Tenacior managed header.
 - **Caveats:** if `AGENTS.override.md` exists in the agent directory, Pi uses it instead of `AGENTS.md`, and the installer warns. A trusted project `.pi/APPEND_SYSTEM.md` takes precedence over the agent-directory file.
 - **Removal:** delete `AGENTS.md` from the agent directory, if it exists, delete `APPEND_SYSTEM.md` only if its first line is the Tenacior managed header (otherwise remove the Tenacior content from it manually), delete the skill directories listed in `skills/.tenacior-managed`, then delete the manifest file. Keep any skills you installed yourself.
 - **Update:** `git pull`, then rerun `./install.sh pi` (Windows: `install.bat pi`).
@@ -157,7 +159,7 @@ Hermes reads global identity from `~/.hermes/SOUL.md` (`%LOCALAPPDATA%\hermes\SO
 
 - **Install:** `./install.sh hermes` (Windows: `install.bat hermes`)
 - **Writes:** the protocol and local profile blocks in `SOUL.md`, the skill directories, and `skills/.tenacior-managed`, a manifest listing the skills Tenacior manages.
-- **Local profile:** written into a marked block in `SOUL.md`; when `protocol/AGENTS.local.md` is absent, an existing local profile block is left untouched.
+- **Local profile:** written into a marked block in `SOUL.md`; when `protocol/AGENTS.local.md` is absent, an existing local profile block is left untouched. Existing `SOUL.md` content is preserved around the Tenacior blocks; the local profile block is where instructions you want kept alongside the protocol belong.
 - **Caveats:**
   - If `SOUL.md` is missing or empty, the installer warns and skips the protocol; start Hermes once to seed a missing `SOUL.md`, or add identity text to an empty one, then rerun the installer.
   - Hermes truncates `SOUL.md` at `context_file_max_chars` (default floor 20,000 characters), so keep your own `SOUL.md` concise or raise that setting.
@@ -173,7 +175,7 @@ OpenCode reads global instructions from `~/.config/opencode/AGENTS.md` (`$OPENCO
 
 - **Install:** `./install.sh opencode` (Windows: `install.bat opencode`)
 - **Writes:** the protocol and local profile blocks in `AGENTS.md`, the skill directories, and `skills/.tenacior-managed`, a manifest listing the skills Tenacior manages.
-- **Local profile:** written into a marked block in `AGENTS.md`; when `protocol/AGENTS.local.md` is absent, an existing local profile block is left untouched.
+- **Local profile:** written into a marked block in `AGENTS.md`; when `protocol/AGENTS.local.md` is absent, an existing local profile block is left untouched. Existing `AGENTS.md` content is preserved around the Tenacior blocks; the local profile block is where instructions you want kept alongside the protocol belong.
 - **Caveats:**
   - OpenCode also reads compatibility skills from `~/.claude/skills/` and `~/.agents/skills/`, but the installer writes its own copy under `~/.config/opencode/skills/`, which wins by precedence.
   - OpenCode uses `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME/opencode` when set. `OPENCODE_CONFIG_DIR` and `XDG_CONFIG_HOME` are used literally, matching OpenCode's own resolution (no tilde expansion).
@@ -187,7 +189,7 @@ Codex CLI reads global instructions from `$CODEX_HOME/AGENTS.md` (`~/.codex/AGEN
 - **Aliases:** `codex`, `codex-cli`
 - **Install:** `./install.sh codex` (Windows: `install.bat codex`)
 - **Writes:** the protocol and local profile blocks in `AGENTS.md`, the skill directories, and `~/.agents/skills/.tenacior-managed`, a manifest listing the skills Tenacior manages.
-- **Local profile:** written into a marked block in `AGENTS.md`; when `protocol/AGENTS.local.md` is absent, an existing local profile block is left untouched.
+- **Local profile:** written into a marked block in `AGENTS.md`; when `protocol/AGENTS.local.md` is absent, an existing local profile block is left untouched. Existing `AGENTS.md` content is preserved around the Tenacior blocks; the local profile block is where instructions you want kept alongside the protocol belong.
 - **Caveats:**
   - If `AGENTS.override.md` exists in the Codex home directory, Codex reads it instead of `AGENTS.md`, and the installer warns.
   - `CODEX_HOME` is used literally, matching Codex's own resolution (no tilde expansion). Codex uses `CODEX_HOME` when set.
@@ -203,7 +205,7 @@ Gemini CLI reads global context from `~/.gemini/GEMINI.md` (`$GEMINI_CLI_HOME/.g
 - **Aliases:** `gemini`, `gemini-cli`
 - **Install:** `./install.sh gemini` (Windows: `install.bat gemini`)
 - **Writes:** the protocol and local profile blocks in `GEMINI.md`, the skill directories, and `skills/.tenacior-managed`, a manifest listing the skills Tenacior manages.
-- **Local profile:** written into a marked block in `GEMINI.md`; when `protocol/AGENTS.local.md` is absent, an existing local profile block is left untouched.
+- **Local profile:** written into a marked block in `GEMINI.md`; when `protocol/AGENTS.local.md` is absent, an existing local profile block is left untouched. Existing `GEMINI.md` content is preserved around the Tenacior blocks; the local profile block is where instructions you want kept alongside the protocol belong.
 - **Caveats:**
   - `GEMINI_CLI_HOME` replaces the home directory and is used literally, matching Gemini CLI's own resolution (no tilde expansion). Gemini CLI uses `GEMINI_CLI_HOME` as its home directory when set.
   - The installer targets the default `GEMINI.md`; if you changed `context.fileName` in `settings.json`, adjust accordingly.
@@ -215,7 +217,7 @@ Gemini CLI reads global context from `~/.gemini/GEMINI.md` (`$GEMINI_CLI_HOME/.g
 
 Devin, Claude Code, Pi, Hermes, OpenCode, Codex CLI, and Gemini CLI have installers. Any agent that reads `AGENTS.md` and Agent Skills (`SKILL.md`) files can use the protocol manually:
 
-1. Copy `protocol/AGENTS.md` into the agent's global instructions. If the agent only reads project-level instructions, place it at the project root instead.
+1. Copy `protocol/AGENTS.md` into the agent's global instructions, replacing the agent's main `AGENTS.md`. If the agent only reads project-level instructions, place it at the project root instead. Keep anything you want preserved in `protocol/AGENTS.local.md`.
 2. If you use a local profile, copy `protocol/AGENTS.local.md` where the agent can read it, or append it to the global instructions when the agent has no separate import mechanism.
 3. Copy each skill directory (every top-level directory containing `SKILL.md`) into the agent's skills directory.
 
@@ -225,19 +227,19 @@ Adding first-class support for another agent is an installer adapter, not a sepa
 
 ## Local profile
 
-The public core in `protocol/AGENTS.md` stays org-neutral. Put the facts that are specific to your organization or project in `protocol/AGENTS.local.md`:
+Tenacior is designed to replace/overwrite instructions in the main `AGENTS.md` with `protocol/AGENTS.md`. Anything you want preserved belongs in `AGENTS.local.md` (in this repo, `protocol/AGENTS.local.md`), not in the main `AGENTS.md`. The public core in `protocol/AGENTS.md` stays org-neutral. Put the facts that are specific to your organization or project in `protocol/AGENTS.local.md`:
 
 1. Copy `protocol/AGENTS.local.example.md` to `protocol/AGENTS.local.md`.
 2. Fill in the organization profile (name, mission, website, source material, designated release signers, key custody, commit signing method, supported systems, units preference, license policy) and any personal rules.
 3. Run the installer for your agent (`./install.sh devin`, `./install.sh claude`, `./install.sh pi`, `./install.sh hermes`, `./install.sh opencode`, `./install.sh codex`, or `./install.sh gemini`).
 
-The installer copies `protocol/AGENTS.local.md` when it exists. When it does not, an existing local profile at the target is left untouched. Each agent section under [Agents](#agents) describes how that agent receives the local profile and any caveats.
+The installer copies `protocol/AGENTS.local.md` when it exists. When it does not, an existing local profile at the target is left untouched. Each agent section under [Agents](#agents) describes how that agent receives the local profile and any caveats. Rerunning the installer rewrites the installed `AGENTS.md` from `protocol/AGENTS.md`, so make personal changes in `protocol/AGENTS.local.md` rather than in the installed `AGENTS.md`.
 
 ## Trust and removal
 
 The installers are small shell and batch scripts, with a PowerShell helper on Windows for the Hermes `SOUL.md`, OpenCode and Codex `AGENTS.md`, and Gemini CLI `GEMINI.md` blocks. They write into your agent's config from this repository. They run from your local clone, make no network requests, and collect no telemetry. They do not install hooks, start background processes, or touch shell profiles and system settings.
 
-Existing skill directories that match a Tenacior skill are replaced; stale entries listed in the manifest are pruned. Other skill directories are left alone. The installer and test scripts, including the PowerShell helper, are MIT licensed in `LICENSE-CODE`; the tests in `tests/` cover the paths the installers write.
+Existing skill directories that match a Tenacior skill are replaced; stale entries listed in the manifest are pruned. Other skill directories are left alone. For Devin, Claude Code, and Pi, the main `AGENTS.md` at the target is replaced with `protocol/AGENTS.md`; anything you want preserved belongs in `protocol/AGENTS.local.md`. The installer and test scripts, including the PowerShell helper, are MIT licensed in `LICENSE-CODE`; the tests in `tests/` cover the paths the installers write.
 
 Each agent section under [Agents](#agents) lists what the installer writes for that agent, where its manifest lives, and how to remove it.
 
@@ -246,7 +248,7 @@ Each agent section under [Agents](#agents) lists what the installer writes for t
 1. `git pull` this repo.
 2. Run the installer for your agent: `./install.sh devin`, `./install.sh claude`, `./install.sh pi`, `./install.sh hermes`, `./install.sh opencode`, `./install.sh codex`, or `./install.sh gemini` (or `install.bat devin` / `install.bat claude` / `install.bat pi` / `install.bat hermes` / `install.bat opencode` / `install.bat codex` / `install.bat gemini` on Windows).
 
-The installer copies `protocol/AGENTS.md` into the agent's global config, copies `protocol/AGENTS.local.md` when present, and mirrors every skill into the agent's skills directory. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. A target directory can be passed as the second argument for testing or non-default setups. See each agent section under [Agents](#agents) for that agent's config paths, profile mechanism, and managed blocks.
+The installer copies `protocol/AGENTS.md` into the agent's global config, copies `protocol/AGENTS.local.md` when present, and mirrors every skill into the agent's skills directory. Skills removed from the repo get pruned from the target; skills you installed yourself are never touched. **Edits to the installed `AGENTS.md` are overwritten on update** for Devin, Claude Code, and Pi (block-based agents get their managed block updated), so keep personal instructions in `protocol/AGENTS.local.md`. A target directory can be passed as the second argument for testing or non-default setups. See each agent section under [Agents](#agents) for that agent's config paths, profile mechanism, and managed blocks.
 
 ## Keeping agent attention
 
