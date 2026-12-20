@@ -18,6 +18,7 @@ Correct is a judgment about the code's behavior and approach: it performs the ta
 
 - Trace the call chains and call sites end to end. Does data flow correctly through the changed paths? Do callers get what they now expect?
 - Check integration, not just the diff: does the change hold together with the code around it, or does it only make sense in isolation?
+- Recompute numeric results, formulas, and constants with `math` rather than trusting arithmetic by eye.
 - Actually verify where possible: run the build, the tests, the one-command gate if the project has one. "It should work" is not verification.
 
 ## Verify the quality bar

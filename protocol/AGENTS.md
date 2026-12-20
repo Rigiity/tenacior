@@ -58,6 +58,7 @@ Mandatory situational invocations, per the `tenacior` skill's index. Every entry
 - `optimization` when making something faster, smaller, or more efficient, or when performance is a stated requirement.
 - `probing` when writing throwaway experiments or one-off utility scripts.
 - `research` before answering any query that mentions real-world information, tools, libraries, or events, and when confused on method signatures or library usage.
+- `math` when performing any calculation that requires precision, or when a numeric result lands in code, docs, tests, or an answer.
 - `incident-response` when something production-like is broken or degraded for real users.
 - `security` after writing security-critical code, and `vulnerability-audit` when asked for a security scan.
 - `dependencies` when considering or adding a new dependency, so the audit happens before it lands.

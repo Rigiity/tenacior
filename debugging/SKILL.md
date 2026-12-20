@@ -10,6 +10,7 @@ Bugs are fixed at the root cause or not at all. A patch that silences a symptom 
 - Get a deterministic repro before touching code: exact inputs, environment, sequence. "It sometimes fails" means you don't have a repro yet; find the trigger first.
 - Shrink the repro to the smallest case that still fails. Minimal repros isolate the fault and later become the regression test.
 - If the bug appeared after a range of changes, bisect (`git bisect`) to the introducing commit rather than reading the whole diff and guessing.
+- For numeric bugs, compute the failing inputs and expected values with `math` so the repro is exact and reproducible.
 
 ## Phase 2: Trace the path
 

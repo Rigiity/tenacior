@@ -11,7 +11,7 @@ Plans exist to get agreement before work starts, not to be a formality. Lay out 
 - **The edits**: which files change and roughly how, not just "update the code."
 - **Logic flow**: how data or control moves through the changed parts, before and after.
 - **Call chains**: which call sites and dependents the change touches, so the blast radius is visible.
-- **Anything subtle**: memory management or ownership movement, math formulas, invariants being preserved or deliberately changed.
+- **Anything subtle**: memory management or ownership movement, math formulas (compute precision results with `math`), invariants being preserved or deliberately changed.
 - **Definition of done**: how completion gets verified: the commands that must pass and the behavior to demonstrate, so the `correctness` pass has a concrete bar to check against instead of a vibe.
 
 ## The todo list

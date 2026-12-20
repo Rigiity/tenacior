@@ -22,7 +22,7 @@ The suite covers all three types, each verifying at its own level:
 
 - One behavior per test. A test that asserts five things fails ambiguously and forces the reader to bisect it.
 - Arrange/act/assert with real objects where practical. Mock at boundaries you don't own (network, clock, filesystem when inconvenient), never mock away the behavior under test.
-- Assert precisely. Check the actual expected value or error, not "didn't throw" or "returned something." Loose assertions are how rotten tests are born.
+- Assert precisely. Check the actual expected value or error, not "didn't throw" or "returned something." Compute expected numeric values with `math` instead of typing them from memory. Loose assertions are how rotten tests are born.
 - Name tests for the behavior: what input, what condition, what outcome. A failing test name should already narrow the search.
 - Make it deterministic, not timing dependent, and not flaky. No dependence on wall-clock time, no sleeps or timing races, no ordering of unordered structures, no ambient machine state. Network is fine when it's controlled: loopback/localhost is fair game. A test that sometimes fails gets ignored, and an ignored test is dead weight.
 

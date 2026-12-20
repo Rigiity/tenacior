@@ -38,6 +38,7 @@ Invoke the matching skill when its situation comes up. If the skill is already l
 | Security hygiene: secrets, signing, hardening | `security` |
 | Hunting vulnerabilities by thinking like an attacker | `vulnerability-audit` |
 | Verifying real-world facts before relying on them | `research` |
+| Performing calculations that require precision | `math` |
 | Handling production incidents | `incident-response` |
 | Making working code faster or leaner | `optimization` |
 | Writing throwaway experiments or one-off utilities | `probing` |
