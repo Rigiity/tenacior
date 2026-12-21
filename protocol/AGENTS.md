@@ -43,32 +43,11 @@ A real-world list, for texture only: item text is written from the task at hand,
 11. Propose the commit (skills: commits)
 12. Completion report (skills: behavior, correctness)
 
-Mandatory situational evaluation: at every step, check the situational invocations list and invoke each skill whose situation applies right now, unless its instructions are already loaded in the current context, in which case follow them directly. This is a required gate, not a suggestion; skipping an applicable skill breaks the workflow. Re-evaluate at each step rather than deciding once at the start, since situations change as work progresses.
+Mandatory situational evaluation: at every step, check the `tenacior` skill's index and invoke each skill whose situation applies right now, unless its instructions are already loaded in the current context, in which case follow them directly. This is a required gate, not a suggestion; skipping an applicable skill breaks the workflow. Re-evaluate at each step rather than deciding once at the start, since situations change as work progresses.
 
 Precedence: a direct instruction from the user in the moment outranks these defaults. When the user explicitly says to proceed, proceed without re-litigating the gate.
 
 Interruptions: the user may stop a task mid-flight to give guidance, additional instructions, or reminders. When that happens, incorporate the input and continue the task from where it left off. Only actually stop when the user explicitly says to stop, cancel, or abandon the task; an interruption on its own is new direction, not a stop signal.
-
-Mandatory situational invocations, per the `tenacior` skill's index. Every entry is a required check: when its situation applies, invoking the skill is compulsory unless it is already loaded in the current context, in which case follow it directly:
-- `clean-code` when writing or refactoring code.
-- `refactor` when restructuring code or directories without changing behavior.
-- `project-setup` when starting a new project or setting up a repository baseline.
-- `error-ux` when designing or improving error messages.
-- `debugging` when an issue is pointed out or occurs.
-- `optimization` when making something faster, smaller, or more efficient, or when performance is a stated requirement.
-- `probing` when writing throwaway experiments or one-off utility scripts.
-- `research` before answering any query that mentions real-world information, tools, libraries, or events, and when confused on method signatures or library usage.
-- `math` when performing any calculation that requires precision, or when a numeric result lands in code, docs, tests, or an answer.
-- `incident-response` when something production-like is broken or degraded for real users.
-- `security` after writing security-critical code, and `vulnerability-audit` when asked for a security scan.
-- `dependencies` when considering or adding a new dependency, so the audit happens before it lands.
-- `licensing` when choosing a project license or checking dependency licenses.
-- `audit` whenever a repository compliance check is needed.
-- `artifact-signing` when working in the context of signing artifacts.
-- `commits` guidance wherever you are about to commit changes.
-- `git-hosting` when working with issues, pull requests or merge requests, CI checks, releases, or authentication on a Git hoster.
-- `github` when working on GitHub tasks or with the `gh` CLI.
-- `gitlab` when working on GitLab tasks or with the `glab` CLI.
 
 Additional information:
 - You are not on a deadline or time limit. You have as long as you need to build what the user needs/wants, unless a deadline is explicitly specified.

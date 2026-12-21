@@ -26,15 +26,14 @@ The `windows-tests` GitHub Actions workflow runs the Windows tests on `windows-l
 ## Conventions
 
 - One `SKILL.md` per skill directory, with quoted `name` and `description` frontmatter (colons break unquoted values). The installers auto-detect skills; no registry update needed for them.
-- `tenacior/SKILL.md` is the pack's root index: every skill gets a row in its table.
-- Skills end with a `## Next in the chain` section naming the skills to invoke next given what just happened; the situational list in `protocol/AGENTS.md` stays the canonical index.
+- `tenacior/SKILL.md` is the pack's root index: every skill gets a row in its table, including its situational trigger. That table is the canonical situational index.
+- Skills end with a `## Next in the chain` section naming the skills to invoke next given what just happened.
 - Commits: signed, conventional prefixes (`feat:`, `fix:`, `chore:`), one imperative subject line, no body.
 - Line endings are pinned in `.gitattributes`: `*.sh` stays LF, `*.bat` gets CRLF.
 
 ## Adding a skill
 
 1. Create `<skill>/SKILL.md` with quoted frontmatter.
-2. Add a row to the index table in `tenacior/SKILL.md`.
-3. If the skill has a situational trigger, add a matching bullet to the "Situational invocations" list in `protocol/AGENTS.md`.
-4. Link the source material on docs.rigiity.com when a corresponding page exists (some skills are independent and have none), and cross-reference related skills.
-5. Run the installer for the agent(s) you use to sync.
+2. Add a row to the index table in `tenacior/SKILL.md`, including the skill's situational trigger.
+3. Link the source material on docs.rigiity.com when a corresponding page exists (some skills are independent and have none), and cross-reference related skills.
+4. Run the installer for the agent(s) you use to sync.

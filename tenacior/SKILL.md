@@ -11,37 +11,37 @@ Day-to-day behavior rules live in the always-on `AGENTS.md`; this skill carries 
 
 ## Skill index
 
-Invoke the matching skill when its situation comes up. If the skill is already loaded in the current context, follow its instructions directly instead of invoking it again, since reloading wastes context.
+Mandatory situational invocations: every entry below is a required check. When its situation applies, invoking the skill is compulsory; if the skill is already loaded in the current context, follow its instructions directly instead of invoking it again, since reloading wastes context. Re-evaluate at every step rather than deciding once at the start, since situations change as work progresses.
 
 | Situation | Skill |
 |---|---|
 | Planning a task before writing code | `steps` |
 | Need a map of the project: files, call chains, toolchain | `structure` |
 | Starting a new project or setting up a repository baseline | `project-setup` |
-| Refactoring code or reorganizing directories without changing behavior | `refactor` |
+| Restructuring code or directories without changing behavior | `refactor` |
 | Reviewing a diff or commit for bugs | `review` |
 | Verifying a task you just finished was done correctly | `correctness` |
 | Reporting whether a change altered behavior | `behavior` |
-| Checking a whole repository against the project's protocols | `audit` |
-| Tracking down a bug's root cause | `debugging` |
+| Checking a whole repository against the project's protocols whenever a compliance check is needed | `audit` |
+| Tracking down a bug's root cause when an issue is pointed out or occurs | `debugging` |
 | Writing or editing tests for code | `writing-tests` |
 | Checking whether existing tests verify anything | `rotten-tests` |
 | Verifying a suite catches deliberate breakage | `mutation-checks` |
-| Making commits or structuring history | `commits` |
+| Making commits or structuring history; whenever you are about to commit changes | `commits` |
 | Working with issues, pull requests or merge requests, CI checks, releases, or authentication on a Git hoster | `git-hosting` |
 | Working on GitHub tasks or with the `gh` CLI | `github` |
 | Working on GitLab tasks or with the `glab` CLI | `gitlab` |
-| Signing or verifying release artifacts | `artifact-signing` |
-| Evaluating whether to add a dependency | `dependencies` |
+| Signing or verifying release artifacts; any work in the context of signing artifacts | `artifact-signing` |
+| Evaluating whether to add a dependency; when considering or adding a new dependency, so the audit happens before it lands | `dependencies` |
 | Choosing a project license or checking dependency licenses | `licensing` |
-| Writing or improving error messages | `error-ux` |
-| Security hygiene: secrets, signing, hardening | `security` |
-| Hunting vulnerabilities by thinking like an attacker | `vulnerability-audit` |
-| Verifying real-world facts before relying on them | `research` |
-| Performing calculations that require precision | `math` |
-| Handling production incidents | `incident-response` |
-| Making working code faster or leaner | `optimization` |
-| Writing throwaway experiments or one-off utilities | `probing` |
-| Writing clean, idiomatic code | `clean-code` |
+| Designing, writing, or improving error messages | `error-ux` |
+| Security hygiene: secrets, signing, hardening; after writing security-critical code | `security` |
+| Hunting vulnerabilities by thinking like an attacker, and when asked for a security scan | `vulnerability-audit` |
+| Verifying real-world facts before relying on them: before answering any query that mentions real-world information, tools, libraries, or events, and when confused on method signatures or library usage | `research` |
+| Performing calculations that require precision, or when a numeric result lands in code, docs, tests, or an answer | `math` |
+| Handling production incidents: when something production-like is broken or degraded for real users | `incident-response` |
+| Making working code faster or leaner: when making something faster, smaller, or more efficient, or when performance is a stated requirement | `optimization` |
+| Writing throwaway experiments or one-off utility scripts | `probing` |
+| Writing or refactoring code, keeping it clean and idiomatic | `clean-code` |
 
 New skills land over time; if an index entry names one your copy doesn't have, check the directory before relying on it.
