@@ -263,7 +263,7 @@ The installer copies `protocol/AGENTS.md` into the agent's global config, copies
 
 Tenacior is designed to be attended rather than used as an autonomous driver: its performance depends on prompt interrupts and the user's intuition.
 
-At the start of a task, it helps to end the prompt with `Follow protocol strictly.` rather than trusting the agent to reach for the protocol on its own. The effect depends on the model, but it costs one sentence and keeps attention on the workflow.
+At the start of a task, it helps to end the prompt with `Follow both AGENTS.md and protocol strictly.` rather than trusting the agent to reach for the protocol on its own. The effect depends on the model, but it costs one sentence and keeps attention on the workflow.
 
 Long sessions and large edits make it easy for an agent to skim its own work. When that happens, paste this into the agent's chat as an interrupt:
 
