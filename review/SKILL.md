@@ -41,7 +41,7 @@ Findings format:
 - **Why it matters**: the concrete real-world consequence, one or two sentences. "Could be cleaner" is not a consequence.
 - **Suggested fix**: brief, unless the fix itself needs design discussion.
 
-Report pre-existing bugs you discover in a separate section, clearly labeled as not introduced by this change.
+Report pre-existing bugs you discover in a separate section, clearly labeled as not introduced by this change. Open findings, open questions, and unresolved pre-existing bugs carry into the completion report's Open items.
 
 ## Confidence rule
 

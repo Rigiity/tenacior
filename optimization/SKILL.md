@@ -30,6 +30,7 @@ Optimization done by intuition wastes time and damages code. The bottleneck live
 ## Verify and report
 
 - Re-run the same measurement after the change and report before/after numbers. An unverified improvement is a rumor.
+- Carry the baseline, after numbers, target, and spread into the completion report's Measurements; an unmet target is an Open item.
 - Behavior stays identical unless the change is explicitly intentional, per the `behavior` skill. Correctness is never traded for speed.
 
 Related: `correctness` for the bar the optimized code still has to meet, `behavior` for reporting what changed, `efficiency` for the writing-time habit of avoiding waste, `structure` for mapping before touching, `steps` for planning the work and its definition of done.

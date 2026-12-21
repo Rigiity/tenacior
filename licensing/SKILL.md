@@ -69,13 +69,13 @@ These are first-pass rules. Read the actual license texts and confirm the specif
 
 ## When a license is a problem
 
-Report the package, version, license, and why it is a problem. Options are to replace it with a compatible alternative, vendor or write the small part ourselves, get permission or a commercial license, or change the project license if the user agrees. Do not rely on technical workarounds to avoid license obligations; if the combination is unclear, recommend legal review.
+Report the package, version, license, and why it is a problem. Options are to replace it with a compatible alternative, vendor or write the small part ourselves, get permission or a commercial license, or change the project license if the user agrees. Do not rely on technical workarounds to avoid license obligations; if the combination is unclear, recommend legal review. Open problems carry into the completion report's Open items.
 
 Related: `dependencies` for dependency decisions, `security` for supply-chain and provenance hygiene, `project-setup` for the initial license choice, and `audit` for repository compliance.
 
 ## Next in the chain
 
-- License chosen or inventory checked? Record the result, update LICENSE and NOTICE, and run `audit` for the repository check.
+- License chosen or inventory checked? Record the result, update LICENSE and NOTICE, carry the result into the completion report (clean checks and resolved problems under Checks, open problems under Open items), and run `audit` for the repository check.
 - Adding or upgrading a dependency? Use `dependencies` for the dependency decision, then re-check its license here.
 - Unclear compatibility? Surface the specific licenses and combination to the user and recommend legal review.
 - Project setup? `project-setup` covers the initial license decision and repository baseline.

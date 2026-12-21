@@ -31,7 +31,7 @@ This skill covers security hygiene baked into everyday work. For actively huntin
 
 ## Reporting
 
-Security findings get reported with impact and reproduction, same rigor as `review` findings. If something looks exploitable but you can't confirm it, say so and what would settle it; don't bury it.
+Security findings get reported with impact and reproduction, same rigor as `review` findings. If something looks exploitable but you can't confirm it, say so and what would settle it; don't bury it. Carry the result into the completion report: open findings go under Open items, while performed checks and resolved findings go under Checks. For a full vulnerability audit, reference the standalone report instead of copying it.
 
 ## Next in the chain
 

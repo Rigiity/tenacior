@@ -31,10 +31,11 @@ If a dependency is warranted, audit before adding:
 - Apply the 7-day rule: only use versions published at least 7 days ago, longer for anything security-critical. Brand-new releases haven't been vetted by anyone, and a nontrivial share of supply-chain attacks get caught and yanked within the first days of a release. If the only version that fixes your problem is newer than that, call it out explicitly rather than quietly taking the risk. Exception: a fresh release that patches a known CVE is acceptable before the 7 days are up if the release itself has been audited, since a known-exploitable version is a worse risk than an unvetted fix.
 - Commit the lockfile so the pin actually means something.
 - Record the why: a comment, commit message, or audit-trail entry noting what it's for and why it was chosen. The next audit shouldn't have to reverse-engineer your reasoning.
+- Carry the dependency decision into the completion report's Checks: what was added or rejected, the version, why, and any 7-day rule exception.
 
 ## When a dependency goes bad
 
-If you discover an existing dependency is abandoned, compromised, or pulling weight far beyond its use, report it as a finding with options (replace, vendor the used portion, write the small part ourselves) rather than silently swapping it.
+If you discover an existing dependency is abandoned, compromised, or pulling weight far beyond its use, report it as a finding with options (replace, vendor the used portion, write the small part ourselves) rather than silently swapping it. Open concerns carry into the completion report's Open items.
 
 ## Next in the chain
 

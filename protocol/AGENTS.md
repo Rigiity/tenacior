@@ -8,11 +8,14 @@ Mandatory workflow, in order:
 1. `structure` before making changes. Run the mandatory situational evaluation.
 2. `steps` after `structure`; wait for the decision before implementing changes. Run the mandatory situational evaluation.
 3. Implement. Invoke `clean-code` and `efficiency` before the first source file edit or write; when refactoring, invoke `refactor` as well. After every single file edit/write call, run `review`, `correctness`, and `behavior` on that change to catch issues early rather than at the end of a task; if those skills are already loaded in the current context, apply them directly without re-invoking, but still do what they say regardless. When writing or editing tests, follow `writing-tests`, then scan with `rotten-tests` and `mutation-checks`, repeating until the tests meet the standard. After an applicable project change that alters behavior, contracts, or error paths existing tests cover, edit the affected tests and rerun `rotten-tests` and `mutation-checks` on them. Run the mandatory situational evaluation.
-4. Close with a completion report, scaled to the change:
-   - Definition of done: each item from the agreed plan's bar, with its verdict.
+4. Close with a completion report, scaled to the work. Keep it a summary: a fact earns a line only if it supports a verdict, changed a decision, or needs follow-up.
+   - Definition of done: each item from the agreed plan's bar, with its verdict. Name any deviation from the agreed plan and why.
    - Todos: all completed. Deferring any item requires the user's approval before the task closes; approved deferrals are named here with the reason.
    - Behavior report per `behavior`.
-   - Correctness report per `correctness` (research citations land here when findings changed a decision).
+   - Correctness report per `correctness`: the verification gate and targeted checks that prove the bar, what remains unverified and why, and the root cause for bug fixes. Research citations and computed values land here when they changed a decision. Summarize the evidence; don't log every command.
+   - Open items, only when unresolved: open findings, including pre-existing bugs and security, license, or dependency issues, plus recommended next steps not covered above. Approved deferrals stay in Todos.
+   - Measurements, only for optimization work: baseline, after numbers, target, and spread.
+   - Checks, only when applicable: dependency, license, and security results, including any exception, plus references to standalone audit, vulnerability, or incident reports instead of copying them. Open findings go under Open items.
    Run the mandatory situational evaluation.
 
 Todo lists carry the plan's skill assignments, with a checkpoint between stages. The skeleton:
