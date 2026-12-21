@@ -25,6 +25,8 @@ Using the Tenacior protocols implies no affiliation, partnership, endorsement, o
 - [Trust and removal](#trust-and-removal)
 - [Staying up to date](#staying-up-to-date)
 - [Keeping agent attention](#keeping-agent-attention)
+  - [Hook guides](#hook-guides)
+    - [Devin CLI](#devin-cli)
 - [Contributing](#contributing)
 - [Source material](#source-material)
 - [Attribution and license](#attribution-and-license)
@@ -272,6 +274,34 @@ Review that edit carefully; trace logic; find faulty logic; look for edge cases;
 ```
 
 This is a manual check, not a skill, and that is deliberate. A skill only runs when the agent decides to invoke it; a pasted interrupt puts the review in front of the model at the moment it matters. Use it after a large edit, after a long stretch without a review, or when the change is math-heavy or edge-case-heavy.
+
+### Hook guides
+
+The interrupt above works in any agent when pasted manually. Agents with lifecycle hooks can inject the same text automatically after edits. These guides are optional and manual: agent settings files hold personal configuration, so the installer leaves them untouched.
+
+#### Devin CLI
+
+Add this `"hooks"` object to `~/.config/devin/config.json` (`%APPDATA%\devin\config.json` on Windows), creating the file if needed. If the file already has settings, keep them: merge `"hooks"` into the existing object, and add the `PostToolUse` entry to any existing `PostToolUse` list instead of replacing it.
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^(edit|write|apply_patch|notebook_edit)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"Review that edit carefully; trace logic; find faulty logic; look for edge cases; enumerate many possibilities; especially if math-heavy; fix any findings (including nits), then continue as you normally would\"}}'"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The matcher covers the documented file-editing tools: `edit`, `write`, `apply_patch`, and `notebook_edit`. Devin collects hooks from all sources and runs them together, so existing hooks keep working. Run `/hooks` in Devin to confirm the hook is loaded; it lists active hooks and their source files. To disable it, remove the entry from `config.json` (and the `"hooks"` object if you added it only for this).
 
 ## Contributing
 
