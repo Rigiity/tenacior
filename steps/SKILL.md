@@ -18,7 +18,7 @@ Plans exist to get agreement before work starts, not to be a formality. Lay out 
 
 The todo list is the plan made operational, and it carries the skill assignments with it:
 
-- Each todo names the skills its stage will invoke, planned up front: `Implement pagination fix (skills: clean-code, review, correctness, behavior)`.
+- Each todo names the skills its stage will invoke, planned up front: `Implement pagination fix (skills: clean-code, efficiency, review, correctness, behavior)`.
 - Do this even when the skill chains already point the way. The redundancy is deliberate: the assignments stay visible in the working list without anyone re-reading a skill to recall them.
 - A stage that emerges mid-task gets its todo added, skills included, before that stage starts.
 - Between stages, insert an explicit checkpoint todo: `Situational check: which skills apply now?`. Answer it before the next stage starts, and move any newly applicable skills into that stage's todo. The checkpoint is listed on purpose: todo items sit at the front of attention, and a check that isn't listed is a check that gets skipped.
@@ -37,7 +37,7 @@ The outline is verified before enacting. If the user pushes back or picks a diff
 
 Once the plan is agreed:
 
-- Writing or refactoring code? Invoke `clean-code` before the first source edit.
+- Writing or refactoring code? Invoke `clean-code` and `efficiency` before the first source edit.
 - Refactoring applicable? Invoke `refactor` as well; it carries the behavior-identity checks.
 - Setting up a new project or baseline? Invoke `project-setup` for the baseline checklist.
 - After every file edit, run `review`, `correctness`, and `behavior` on that change.

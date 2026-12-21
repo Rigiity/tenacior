@@ -3,7 +3,7 @@ name: optimization
 description: "Make code faster or leaner by measurement, not guesswork: baseline first, profile the real bottleneck, verify the win, and never trade correctness for speed."
 ---
 
-Optimization done by intuition wastes time and damages code. The bottleneck lives where the profiler says, rarely where the eye says, and an "optimization" without numbers is unverifiable noise. This skill covers making working code faster, smaller, or more efficient when there is a measured problem or a stated performance requirement to meet.
+Optimization done by intuition wastes time and damages code. The bottleneck lives where the profiler says, rarely where the eye says, and an "optimization" without numbers is unverifiable noise. This skill covers making working code faster, smaller, or more efficient when there is a measured problem or a stated performance requirement to meet. For the writing-time habit of avoiding waste, use `efficiency`.
 
 ## Measure first
 
@@ -32,7 +32,7 @@ Optimization done by intuition wastes time and damages code. The bottleneck live
 - Re-run the same measurement after the change and report before/after numbers. An unverified improvement is a rumor.
 - Behavior stays identical unless the change is explicitly intentional, per the `behavior` skill. Correctness is never traded for speed.
 
-Related: `correctness` for the bar the optimized code still has to meet, `behavior` for reporting what changed, `structure` for mapping before touching, `steps` for planning the work and its definition of done.
+Related: `correctness` for the bar the optimized code still has to meet, `behavior` for reporting what changed, `efficiency` for the writing-time habit of avoiding waste, `structure` for mapping before touching, `steps` for planning the work and its definition of done.
 
 ## Next in the chain
 

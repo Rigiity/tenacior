@@ -7,7 +7,7 @@ Skills already loaded in the current context stay in force across turns without 
 Mandatory workflow, in order:
 1. `structure` before making changes. Run the mandatory situational evaluation.
 2. `steps` after `structure`; wait for the decision before implementing changes. Run the mandatory situational evaluation.
-3. Implement. Invoke `clean-code` before the first source file edit or write; when refactoring, invoke `refactor` as well. After every single file edit/write call, run `review`, `correctness`, and `behavior` on that change to catch issues early rather than at the end of a task; if those skills are already loaded in the current context, apply them directly without re-invoking, but still do what they say regardless. When writing or editing tests, follow `writing-tests`, then scan with `rotten-tests` and `mutation-checks`, repeating until the tests meet the standard. After an applicable project change that alters behavior, contracts, or error paths existing tests cover, edit the affected tests and rerun `rotten-tests` and `mutation-checks` on them. Run the mandatory situational evaluation.
+3. Implement. Invoke `clean-code` and `efficiency` before the first source file edit or write; when refactoring, invoke `refactor` as well. After every single file edit/write call, run `review`, `correctness`, and `behavior` on that change to catch issues early rather than at the end of a task; if those skills are already loaded in the current context, apply them directly without re-invoking, but still do what they say regardless. When writing or editing tests, follow `writing-tests`, then scan with `rotten-tests` and `mutation-checks`, repeating until the tests meet the standard. After an applicable project change that alters behavior, contracts, or error paths existing tests cover, edit the affected tests and rerun `rotten-tests` and `mutation-checks` on them. Run the mandatory situational evaluation.
 4. Close with a completion report, scaled to the change:
    - Definition of done: each item from the agreed plan's bar, with its verdict.
    - Todos: all completed. Deferring any item requires the user's approval before the task closes; approved deferrals are named here with the reason.
@@ -21,7 +21,7 @@ Todo lists carry the plan's skill assignments, with a checkpoint between stages.
 2. Situational check: which skills apply now?
 3. Plan the change and agree it (skills: steps)
 4. Situational check: which skills apply now?
-5. Implement the fix (skills: clean-code, review, correctness, behavior)
+5. Implement the fix (skills: clean-code, efficiency, review, correctness, behavior)
 6. Situational check: which skills apply now?
 7. Add or edit tests for the change (skills: writing-tests, rotten-tests, mutation-checks)
 8. Situational check: which skills apply now?
@@ -34,7 +34,7 @@ A real-world list, for texture only: item text is written from the task at hand,
 2. Situational check: which skills apply now?
 3. Plan the refresh-token rotation fix and agree it (skills: steps)
 4. Situational check: which skills apply now?
-5. Implement single-use rotation with replay rejection (skills: clean-code, review, correctness, behavior)
+5. Implement single-use rotation with replay rejection (skills: clean-code, efficiency, review, correctness, behavior)
 6. Situational check: which skills apply now?
 7. Write regression tests for replay, expiry, and reuse and edit tests affected by the change (skills: writing-tests, rotten-tests, mutation-checks)
 8. Situational check: which skills apply now?

@@ -23,7 +23,7 @@ Clean code is what makes a codebase hold up for years: the next reader, often us
 - When unsure of a language's conventions, research them per the `research` skill: official style guides and the standard library's own code are the authorities.
 - Tooling enforces what memory cannot: run the project's formatter and linters, and if the project has none, proposing one follows the `structure` skill's verification-gate rule.
 
-Related: `review` for catching what slipped through, `research` for looking up a language's conventions, `error-ux` for the messages errors carry, `refactor` for behavior-preserving restructuring, and `structure` for map-first changes.
+Related: `review` for catching what slipped through, `research` for looking up a language's conventions, `error-ux` for the messages errors carry, `refactor` for behavior-preserving restructuring, `efficiency` for keeping resource use lean while writing, and `structure` for map-first changes.
 
 ## Next in the chain
 
