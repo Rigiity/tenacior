@@ -13,6 +13,7 @@ Correct is a judgment about the code's behavior and approach: it performs the ta
 
 - Gather the full context of what was touched: call sites, call chains, dependent code, references, the build system and toolchain it lives in.
 - Compare against what was asked. Does the implementation do what was requested, all of it, nothing extra? Scope creep counts as a defect here.
+- Match verification to the change: a documentation-only edit that cannot affect the build or tests needs only the checks that apply to it (formatting, link checks, docs build), not the project test suite or build. Edits to code, config, build files, schemas, scripts, or docs with built or tested content still need the tests and build they can affect.
 
 ## Verify the logic
 
