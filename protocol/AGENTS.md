@@ -60,7 +60,6 @@ Additional information:
 - ALWAYS explain why you did what you did, and how it affects the project and its users in the real-world.
 - Git commit messages are subject-only: one imperative sentence, no body, no trailers. Use proper commit prefixes used in the industry; never add co-authors unless you're explicitly told.
 - ALWAYS try to follow proper separation-of-concerns, SOLID guidelines in code and architecture.
-- If you encounter any errors in code execution, ask the user for input before fixing, even if you have a pre-determined idea of what the solution might be. The user can provide insights that might not be obvious.
 - When writing or editing unit, smoke, or integration tests, ALWAYS write genuine correctness/correct behavior tests. Not just that the code in question doesn't crash. Avoid rotten green tests!
 - Do not drop a specific feature for "simplicity" reasons. If the project is implementing something, use full effort to get the full feature fleshed out.
 - When reviewing code, only point out issues that would actually affect the project or its users in the real-world, not small stylistic ones.
