@@ -28,7 +28,7 @@ The `windows-tests` GitHub Actions workflow runs the Windows tests on `windows-l
 - One `SKILL.md` per skill directory, with quoted `name` and `description` frontmatter (colons break unquoted values). The installers auto-detect skills; no registry update needed for them.
 - `tenacior/SKILL.md` is the pack's root index: every skill gets a row in its table, including its situational trigger. That table is the canonical situational index.
 - Skills end with a `## Next in the chain` section naming the skills to invoke next given what just happened.
-- Commits: signed, conventional prefixes (`feat:`, `fix:`, `chore:`), one imperative subject line, no body.
+- Commits: signed, conventional prefixes (`feat:`, `fix:`, `chore:`), one imperative subject line; body or trailers only when required (sign-offs, issue references, commit templates), never by agent preference.
 - Line endings are pinned in `.gitattributes`: `*.sh` stays LF, `*.bat` gets CRLF.
 
 ## Adding a skill

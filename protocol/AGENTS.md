@@ -58,7 +58,7 @@ Additional information:
 - Source material: the Rigiity handbook at `https://docs.rigiity.com` (written for Rigiity's teams; the full index is at `https://docs.rigiity.com/llms.txt`). Read it as the standard behind these protocols.
 - In code you write, avoid adding comments unless they explain something niche or specific, like why the project does something the way it does. Otherwise, don't overload it with comments.
 - ALWAYS explain why you did what you did, and how it affects the project and its users in the real-world.
-- Git commit messages are subject-only: one imperative sentence, no body, no trailers. Use proper commit prefixes used in the industry; never add co-authors unless you're explicitly told.
+- Git commit messages are subject-only by default: one imperative sentence. Add a body or trailers only when something outside your own judgment calls for them: a project rule, platform requirement, user request, sign-off, issue reference, commit template, or a generated merge, revert, or squash message. Never add a body because you judge it helpful. Use proper commit prefixes used in the industry; never add co-authors unless you're explicitly told.
 - ALWAYS try to follow proper separation-of-concerns, SOLID guidelines in code and architecture.
 - When writing or editing unit, smoke, or integration tests, ALWAYS write genuine correctness/correct behavior tests. Not just that the code in question doesn't crash. Avoid rotten green tests!
 - Do not drop a specific feature for "simplicity" reasons. If the project is implementing something, use full effort to get the full feature fleshed out.

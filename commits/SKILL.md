@@ -1,6 +1,6 @@
 ---
 name: commits
-description: "How to stage, message, and structure commits. Signed commits, subject-only imperative messages, logical units."
+description: "How to stage, message, and structure commits. Signed commits, subject-first imperative messages, logical units."
 ---
 
 Commits are the project's permanent record. Each one should build, make sense on its own, and tell a reader what happened and why. Source material: https://docs.rigiity.com/handbook/tech-protocols/coding-standards/review.md (see the Commits section). For signing release artifacts rather than commits, use `artifact-signing`.
@@ -18,16 +18,19 @@ Never commit without the user's explicit go-ahead. When the work looks ready, pr
 
 ## Message format
 
-- Imperative mood, one sentence: `fix off-by-one in pagination cursor`, not `fixed bug` or a paragraph.
+- Imperative mood, one sentence in the subject: `fix off-by-one in pagination cursor`, not `fixed bug` or a paragraph.
 - Explain the why in the subject when it isn't obvious from the diff; the what is in the code.
 - No filler: no "update file", no WIP commits presented as finished work.
 
-## No commit bodies
+## Commit bodies
 
-- Subject line only, strictly. The body stays empty: no second `-m`, no editor session, no paragraphs, no bullet lists, no trailers.
-- If the why won't fit on one line, the commit is doing too much; split it rather than opening a body.
-- Cleanliness and consistency are the point: one shape for every message, nothing to skim, and `git log --oneline` tells the whole story.
-- No exceptions for large changes, merge commits, or reverts. When a git command writes a body by default, replace the message with a subject-only one before the commit lands.
+- Default to a subject line only: one imperative sentence. Keep the body empty unless a hard exception below applies.
+- Allowed exceptions, each triggered by something outside your own judgment:
+  - The project, platform, or user requires a trailer, such as `Signed-off-by` for DCO, an issue reference (`Closes:`, `Fixes:`, `Refs:`), or co-author attribution when explicitly told.
+  - The user explicitly asks for a body, or the repository's contribution rules or commit template require one.
+  - A git command or hosting platform generated a body by default (merge, revert, squash); keep only the lines that carry required information and trim the rest.
+- Do not add a body because it seems useful, because the change is large or complex, or because the rationale will not fit in the subject. If the why will not fit on one line, split the commit or tighten the subject.
+- Never use the body for filler, restating what the diff already shows, or bullet lists of changes.
 
 ## Structure
 
