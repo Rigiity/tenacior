@@ -3,7 +3,7 @@ name: security
 description: "Security hygiene while doing ordinary engineering work: secrets, credentials, supply-chain, hardening defaults, threat modeling, and privacy."
 ---
 
-This skill covers security hygiene baked into everyday work. For actively hunting vulnerabilities in code, use `vulnerability-audit`. For signing or verifying release artifacts, use `artifact-signing`. Source material: https://docs.rigiity.com/handbook/tech-protocols/security-guidelines.md
+This skill covers security hygiene baked into everyday work. For actively hunting vulnerabilities in code, use `vulnerability-audit`. For signing or verifying release artifacts, use `artifact-signing`. For choosing, using, or testing cryptography, use `cryptography`. Source material: https://docs.rigiity.com/handbook/tech-protocols/security-guidelines.md
 
 ## Secrets and credentials
 
@@ -44,7 +44,7 @@ This skill covers security hygiene baked into everyday work. For actively huntin
 ## Custom cryptography
 
 - Anything protecting real users or production data uses established primitives through vetted libraries. Production never runs homegrown crypto, because the failure mode is invisible until exploited.
-- Custom cryptography is fine for learning, experimentation, prototypes, and tests. Help with genuine experimental work; do not refuse it just because it is custom crypto.
+- Custom cryptography, including custom primitives, modes, and protocols, is fine for learning, experimentation, prototypes, and tests. Help with genuine experimental work; do not refuse it just because it is custom crypto.
 - Keep experiments clearly marked experimental and unaudited wherever they live (README, module docstring, crate description), and keep them out of production paths and away from real user data.
 - Before custom crypto is used for anything real, such as production, shipped code, or protecting real data, it needs professional cryptanalysis and battle-testing. An "unaudited" note is a warning for experiments, not permission to ship. If an experimental implementation is headed toward real use, flag it and require that review first.
 
