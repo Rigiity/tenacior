@@ -12,6 +12,8 @@ Plans exist to get agreement before work starts, not to be a formality. Lay out 
 - **Logic flow**: how data or control moves through the changed parts, before and after.
 - **Traced logic**: trace the logic you are about to add or change with concrete inputs and boundary cases, and record the expected values so the verification step can assert them.
 - **Call chains**: which call sites and dependents the change touches, so the blast radius is visible.
+- **Design quality**: for new code or architecture, invoke `clean-code` and `efficiency` while shaping the plan so design decisions follow them before implementation.
+- **Error UX**: if the plan adds or changes user-facing error paths, invoke `error-ux` while shaping the plan so the messages are designed with the code.
 - **Anything subtle**: memory management or ownership movement, math formulas (compute precision results with `math`), invariants being preserved or deliberately changed.
 - **Definition of done**: how completion gets verified: the commands that must pass and the behavior to demonstrate, so the `correctness` pass has a concrete bar to check against instead of a vibe.
 
@@ -32,7 +34,9 @@ The todo list is the plan made operational, and it carries the skill assignments
 
 ## The agreement gate
 
-The outline is verified before enacting. If the user pushes back or picks a different option, the plan updates; don't argue them back to yours. And once agreed, stay inside the agreed scope: if implementation reveals the plan was wrong, surface that instead of quietly expanding scope.
+The outline is verified before enacting. If the user pushes back or picks a different option, the plan updates; don't argue them back to yours.
+
+Once agreed, stay inside the agreed scope and work through the plan continuously without re-asking for approval between steps. Focus on one step at a time, and pause for an open decision. If a discovery shows the plan was wrong or changes a factor the plan relied on, surface it and ask whether the scope should change or how to proceed, instead of quietly expanding scope.
 
 ## Next in the chain
 
