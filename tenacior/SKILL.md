@@ -46,5 +46,6 @@ Mandatory situational invocations: every entry below is a required check. When i
 | Writing or refactoring code, keeping it clean and idiomatic | `clean-code` |
 | Writing or editing code, keeping resource use lean alongside clean-code: sensible data structures, no wasted work, minimal dependencies | `efficiency` |
 | Writing, reviewing, or debugging concurrent, parallel, or async code | `concurrency` |
+| Changing database schemas, indexes, or backfilling data | `migrations` |
 
 New skills land over time; if an index entry names one your copy doesn't have, check the directory before relying on it.
