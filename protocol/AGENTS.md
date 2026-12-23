@@ -4,6 +4,8 @@ At the start of every session, before doing anything else, invoke the `tenacior`
 Protocols from the `tenacior` skill and any skill it references are mandatory: follow them strictly and never ignore them.
 Skills already loaded in the current context stay in force across turns without re-invocation: follow their instructions directly. Do not re-invoke `review`, `correctness`, `behavior`, or any other loaded skill just because another edit happened. Invoke a skill again only after a new session or context compaction has removed it, since reloading wastes context.
 
+The project root `AGENTS.md`, when present, is authoritative for project-specific commands and conventions: follow its build, test, and convention instructions. When it conflicts with this protocol, this protocol takes precedence as a safety precaution; follow the protocol and report the conflict in the completion report, or ask the user if the conflict blocks the task.
+
 Mandatory workflow, in order:
 1. `structure` before making changes. Run the mandatory situational evaluation.
 2. `steps` after `structure`; wait for the decision before implementing changes. Run the mandatory situational evaluation.
