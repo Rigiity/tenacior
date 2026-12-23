@@ -43,4 +43,5 @@ When a project change alters behavior, contracts, or error paths that existing t
 ## Next in the chain
 
 - Tests written or edited? Scan with `rotten-tests`, then prove they observe behavior with `mutation-checks`; repeat until clean.
+- Need generated-input coverage for parsers, protocols, or untrusted input? `fuzzing`.
 - A test exposed a real bug? That's `debugging` territory.

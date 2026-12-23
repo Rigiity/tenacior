@@ -27,6 +27,7 @@ Mandatory situational invocations: every entry below is a required check. When i
 | Writing or editing tests for code | `writing-tests` |
 | Checking whether existing tests verify anything | `rotten-tests` |
 | Verifying a suite catches deliberate breakage | `mutation-checks` |
+| Adding property-based or fuzz tests; hardening parsers, protocol handlers, or untrusted input | `fuzzing` |
 | Making commits or structuring history; whenever you are about to commit changes | `commits` |
 | Working with issues, pull requests or merge requests, CI checks, releases, or authentication on a Git hoster | `git-hosting` |
 | Working on GitHub tasks or with the `gh` CLI | `github` |
