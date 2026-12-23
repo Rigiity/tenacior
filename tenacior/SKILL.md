@@ -42,6 +42,7 @@ Mandatory situational invocations: every entry below is a required check. When i
 | Verifying real-world facts before relying on them: before answering any query that mentions real-world information, tools, libraries, or events, and when confused on method signatures or library usage | `research` |
 | Performing calculations that require precision, or when a numeric result lands in code, docs, tests, or an answer | `math` |
 | Handling production incidents: when something production-like is broken or degraded for real users | `incident-response` |
+| Adding logging, metrics, tracing, health checks, or preparing a service for production | `observability` |
 | Making working code measurably faster or leaner against a target: when performance is a stated requirement or a bottleneck is measured | `optimization` |
 | Writing throwaway experiments or one-off utility scripts | `probing` |
 | Writing or refactoring code, keeping it clean and idiomatic | `clean-code` |
