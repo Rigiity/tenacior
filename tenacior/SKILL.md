@@ -33,6 +33,7 @@ Mandatory situational invocations: every entry below is a required check. When i
 | Working on GitHub tasks or with the `gh` CLI | `github` |
 | Working on GitLab tasks or with the `glab` CLI | `gitlab` |
 | Signing or verifying release artifacts; any work in the context of signing artifacts | `artifact-signing` |
+| Preparing a release, version bump, changelog, deprecation, or release checklist | `release` |
 | Evaluating whether to add a dependency; when considering or adding a new dependency, so the audit happens before it lands | `dependencies` |
 | Choosing a project license or checking dependency licenses | `licensing` |
 | Designing, writing, or improving error messages | `error-ux` |
