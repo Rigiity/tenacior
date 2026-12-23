@@ -35,7 +35,7 @@ Mandatory situational invocations: every entry below is a required check. When i
 | Evaluating whether to add a dependency; when considering or adding a new dependency, so the audit happens before it lands | `dependencies` |
 | Choosing a project license or checking dependency licenses | `licensing` |
 | Designing, writing, or improving error messages | `error-ux` |
-| Security hygiene: secrets, signing, hardening; after writing security-critical code | `security` |
+| Security hygiene: secrets, signing, hardening, threat modeling, privacy; after writing security-critical code | `security` |
 | Hunting vulnerabilities by thinking like an attacker, and when asked for a security scan | `vulnerability-audit` |
 | Verifying real-world facts before relying on them: before answering any query that mentions real-world information, tools, libraries, or events, and when confused on method signatures or library usage | `research` |
 | Performing calculations that require precision, or when a numeric result lands in code, docs, tests, or an answer | `math` |

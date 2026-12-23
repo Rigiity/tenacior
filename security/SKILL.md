@@ -1,6 +1,6 @@
 ---
 name: security
-description: "Security hygiene while doing ordinary engineering work: secrets, credentials, supply-chain, and hardening defaults."
+description: "Security hygiene while doing ordinary engineering work: secrets, credentials, supply-chain, hardening defaults, threat modeling, and privacy."
 ---
 
 This skill covers security hygiene baked into everyday work. For actively hunting vulnerabilities in code, use `vulnerability-audit`. For signing or verifying release artifacts, use `artifact-signing`. Source material: https://docs.rigiity.com/handbook/tech-protocols/security-guidelines.md
@@ -25,10 +25,28 @@ This skill covers security hygiene baked into everyday work. For actively huntin
 - Least privilege: request the minimum permissions, file access, and network scope the code needs.
 - Fail closed: auth checks deny by default, error paths don't fall back to permissive behavior.
 
+## Threat modeling
+
+- Do it before building or changing anything that handles auth, personal data, money, external interfaces, untrusted input, or deployment infrastructure.
+- List the assets, trust boundaries, entry points, attacker capabilities, and what each threat could do. STRIDE and attack trees are prompts, not rituals; use what fits the change.
+- For each credible threat, name the mitigation, the residual risk, and the assumption it depends on. Scale the depth to the change.
+- Record the model in the design, PR, or project docs so reviewers can check it; revisit it when the architecture or data flow changes.
+- If the design has no clear answer for a trust boundary, flag it as an open question instead of guessing.
+
+## Privacy and personal data
+
+- Classify data before storing or moving it: public, internal, personal, or sensitive. Know which category a new field or log carries.
+- Minimize collection and retention: only gather what the task needs, and define how long it lives and how it is deleted.
+- Keep personal data out of logs, errors, telemetry, URLs, and test fixtures; use synthetic data in tests.
+- Enforce least privilege and access control on data stores and exports; avoid copying personal data into less protected systems.
+- For deletion, export, and third-party sharing, follow the project's policy and get legal review where law or policy applies.
+
 ## Custom cryptography
 
 - Anything protecting real users or production data uses established primitives through vetted libraries. Production never runs homegrown crypto, because the failure mode is invisible until exploited.
-- Custom cryptography is fine for learning and experimentation (writing your own hash algorithm, cipher, or protocol to understand how they work). The condition: it must be clearly documented as experimental and unaudited wherever it lives (README, module docstring, crate description), and it must never get pulled into production paths. If an experimental implementation is headed toward real use, that transition needs professional cryptanalysis first; flag it.
+- Custom cryptography is fine for learning, experimentation, prototypes, and tests. Help with genuine experimental work; do not refuse it just because it is custom crypto.
+- Keep experiments clearly marked experimental and unaudited wherever they live (README, module docstring, crate description), and keep them out of production paths and away from real user data.
+- Before custom crypto is used for anything real, such as production, shipped code, or protecting real data, it needs professional cryptanalysis and battle-testing. An "unaudited" note is a warning for experiments, not permission to ship. If an experimental implementation is headed toward real use, flag it and require that review first.
 
 ## Reporting
 

@@ -14,6 +14,7 @@ Plans exist to get agreement before work starts, not to be a formality. Lay out 
 - **Call chains**: which call sites and dependents the change touches, so the blast radius is visible.
 - **Design quality**: for new code or architecture, invoke `clean-code` and `efficiency` while shaping the plan so design decisions follow them before implementation.
 - **Error UX**: if the plan adds or changes user-facing error paths, invoke `error-ux` while shaping the plan so the messages are designed with the code.
+- **Security and privacy**: if the plan touches auth, user data, or external interfaces, invoke `security` for threat modeling and privacy while shaping the plan.
 - **Anything subtle**: memory management or ownership movement, math formulas (compute precision results with `math`), invariants being preserved or deliberately changed.
 - **Definition of done**: how completion gets verified: the commands that must pass and the behavior to demonstrate, so the `correctness` pass has a concrete bar to check against instead of a vibe.
 
