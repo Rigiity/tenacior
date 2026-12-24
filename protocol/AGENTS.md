@@ -10,10 +10,11 @@ Mandatory workflow, in order:
 1. `structure` before making changes. Run the mandatory situational evaluation.
 2. `steps` after `structure`; wait for the decision before implementing changes. Run the mandatory situational evaluation.
 3. Implement. Invoke `clean-code` and `efficiency` before the first source file edit or write; when refactoring, invoke `refactor` as well. After every single file edit/write call, run `review`, `correctness`, and `behavior` on that change to catch issues early rather than at the end of a task; if those skills are already loaded in the current context, apply them directly without re-invoking, but still do what they say regardless. When writing or editing tests, follow `writing-tests`, then scan with `rotten-tests` and `mutation-checks`, repeating until the tests meet the standard. After an applicable project change that alters behavior, contracts, or error paths existing tests cover, edit the affected tests and rerun `rotten-tests` and `mutation-checks` on them. Run the mandatory situational evaluation.
-4. Close with a completion report, scaled to the work. Keep it a summary: a fact earns a line only if it supports a verdict, changed a decision, or needs follow-up.
+4. Final diff review. Once all changes are done, run `review`, `correctness`, and `behavior` on the complete diff before proposing the commit. `behavior` includes the final regression pass: analyze the diff's blast radius, exercise affected behavior before and after, and record the evidence. Run the mandatory situational evaluation.
+5. Close with a completion report, scaled to the work. Keep it a summary: a fact earns a line only if it supports a verdict, changed a decision, or needs follow-up.
    - Definition of done: each item from the agreed plan's bar, with its verdict. Name any deviation from the agreed plan and why.
    - Todos: all completed. Deferring any item requires the user's approval before the task closes; approved deferrals are named here with the reason.
-   - Behavior report per `behavior`.
+   - Behavior report per `behavior`, including the final regression pass evidence.
    - Correctness report per `correctness`: the verification gate and targeted checks that prove the bar, what remains unverified and why; for bug fixes, the root cause, where the fault lived, and why it is a proper fix there rather than a symptom mask. Research citations and computed values land here when they changed a decision. Summarize the evidence; don't log every command.
    - Open items, only when unresolved: open findings, including pre-existing bugs and security, license, or dependency issues, plus recommended next steps not covered above. Approved deferrals stay in Todos.
    - Measurements, only for optimization work: baseline, after numbers, target, and spread.
@@ -30,8 +31,10 @@ Todo lists carry the plan's skill assignments, with a checkpoint between stages.
 6. Situational check: which skills apply now?
 7. Add or edit tests for the change (skills: writing-tests, rotten-tests, mutation-checks)
 8. Situational check: which skills apply now?
-9. Propose the commit (skills: commits)
-10. Completion report (skills: behavior, correctness)
+9. Final diff review with the regression pass on the complete diff (skills: review, correctness, behavior)
+10. Situational check: which skills apply now?
+11. Propose the commit (skills: commits)
+12. Completion report (skills: behavior, correctness)
 
 A real-world list, for texture only: item text is written from the task at hand, so stages, wording, and skills differ every time. Copy the shape, never the words:
 
@@ -45,8 +48,10 @@ A real-world list, for texture only: item text is written from the task at hand,
 8. Situational check: which skills apply now?
 9. Investigate the pre-existing expiry bug the new test exposed (skills: debugging)
 10. Situational check: which skills apply now?
-11. Propose the commit (skills: commits)
-12. Completion report (skills: behavior, correctness)
+11. Final diff review with the regression pass on the complete diff (skills: review, correctness, behavior)
+12. Situational check: which skills apply now?
+13. Propose the commit (skills: commits)
+14. Completion report (skills: behavior, correctness)
 
 Mandatory situational evaluation: at every step, check the `tenacior` skill's index and invoke each skill whose situation applies right now, unless its instructions are already loaded in the current context, in which case follow them directly. This is a required gate, not a suggestion; skipping an applicable skill breaks the workflow. Re-evaluate at each step rather than deciding once at the start, since situations change as work progresses.
 

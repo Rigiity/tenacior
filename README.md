@@ -63,7 +63,8 @@ Tenacior gives the agent a fixed workflow with gates between stages. At the star
 2. **Plan** with `steps`: write a numbered plan with a definition of done, and agree on it before code changes.
 3. **Implement** with `clean-code` and `efficiency`: after every file edit, run `review`, `correctness`, and `behavior` on that change.
 4. **Verify** with `writing-tests`, `rotten-tests`, and `mutation-checks`: new or edited tests must prove real behavior and catch deliberate breakage.
-5. **Report**: close with a completion report covering definition of done, todo status, behavior, and correctness.
+5. **Final diff review**: once all changes are done, run `review`, `correctness`, and `behavior` on the complete diff; `behavior` includes the final regression pass that exercises affected behavior before and after.
+6. **Report**: close with a completion report covering definition of done, todo status, behavior, and correctness.
 
 Other skills cover debugging, refactoring, project setup, licensing, dependencies, security, incidents, commits, Git hosting, artifact signing, math, and more. The always-on rules live in `protocol/AGENTS.md`, the skill index in `tenacior/SKILL.md`, and each skill in its own directory.
 

@@ -21,7 +21,7 @@ Mandatory situational invocations: every entry below is a required check. When i
 | Restructuring code or directories without changing behavior | `refactor` |
 | Reviewing a diff or commit for bugs | `review` |
 | Verifying a task you just finished was done correctly | `correctness` |
-| Reporting whether a change altered behavior | `behavior` |
+| Reporting whether a change altered behavior; final before/after regression pass on the diff | `behavior` |
 | Checking a whole repository against the project's protocols whenever a compliance check is needed | `audit` |
 | Tracking down a bug's root cause when an issue is pointed out or occurs | `debugging` |
 | Writing or editing tests for code | `writing-tests` |

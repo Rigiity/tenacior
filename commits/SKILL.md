@@ -11,6 +11,7 @@ Never commit without the user's explicit go-ahead. When the work looks ready, pr
 
 ## Before staging
 
+- Confirm the final diff review ran on the final state: `review`, `correctness`, and `behavior` covered the complete diff, and `behavior`'s final regression pass backs its report. If any edit landed since, re-run it.
 - Review your own diff first (`git status`, `git diff` for unstaged, `git diff --staged` for staged). Know exactly what you're about to record.
 - Stage deliberately by file or hunk. Never blind `git add -A` / `git add .`: that's how stray files, debug leftovers, and secrets get committed.
 - Scan staged content for things that don't belong: credentials, tokens, private keys, local config, generated artifacts, editor files, dead debug code.
@@ -57,6 +58,7 @@ Never commit without the user's explicit go-ahead. When the work looks ready, pr
 
 ## Next in the chain
 
+- Final diff review not done? Run `review`, `correctness`, and `behavior` on the complete diff first; `behavior`'s final regression pass backs its report.
 - The completion report accompanying the work carries a behavior report per `behavior` and a correctness report per `correctness`.
 - Refactor mixed with a behavior change? Split it and invoke `refactor` for the behavior-preserving part.
 - Opening a pull request or merge request, checking CI, or handling issues? Invoke `git-hosting`, then `github` or `gitlab` for the hoster's CLI.
