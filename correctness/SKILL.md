@@ -20,7 +20,7 @@ Correct is a judgment about the code's behavior and approach: it performs the ta
 - Trace the call chains and call sites end to end. Does data flow correctly through the changed paths? Do callers get what they now expect?
 - Check integration, not just the diff: does the change hold together with the code around it, or does it only make sense in isolation?
 - Recompute numeric results, formulas, and constants with `math` rather than trusting arithmetic by eye.
-- Actually verify where possible: run the build, the tests, the one-command gate if the project has one. "It should work" is not verification.
+- Actually verify where possible: run the build, tests, or one-command gate that apply to the change. "It should work" is not verification.
 
 ## Verify the quality bar
 
@@ -31,7 +31,7 @@ Correct is a judgment about the code's behavior and approach: it performs the ta
 
 ## Report
 
-State plainly: the verification gate and the targeted checks that prove the bar (what ran, what was traced), and anything that could not be verified and why. Summarize the evidence; a command belongs in the report when its result supports a verdict or changed a decision, not as a running log. Mutation results list survivors and dispositions rather than every mutant. For a bug fix, state the root cause, where the fault lived, and why it is a proper fix there rather than a symptom mask. If something's wrong, it's not a failed task to hide; report it and fix it or flag it.
+State plainly: the verification gate or the targeted checks that prove the bar (what ran, what was traced), and anything that could not be verified and why. Summarize the evidence; a command belongs in the report when its result supports a verdict or changed a decision, not as a running log. Mutation results list survivors and dispositions rather than every mutant. For a bug fix, state the root cause, where the fault lived, and why it is a proper fix there rather than a symptom mask. If something's wrong, it's not a failed task to hide; report it and fix it or flag it.
 
 ## Next in the chain
 

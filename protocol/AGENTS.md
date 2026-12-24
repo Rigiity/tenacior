@@ -15,7 +15,7 @@ Mandatory workflow, in order:
    - Definition of done: each item from the agreed plan's bar, with its verdict. Name any deviation from the agreed plan and why.
    - Todos: all completed. Deferring any item requires the user's approval before the task closes; approved deferrals are named here with the reason.
    - Behavior report per `behavior`, including the final regression pass evidence.
-   - Correctness report per `correctness`: the verification gate and targeted checks that prove the bar, what remains unverified and why; for bug fixes, the root cause, where the fault lived, and why it is a proper fix there rather than a symptom mask. Research citations and computed values land here when they changed a decision. Summarize the evidence; don't log every command.
+   - Correctness report per `correctness`: the verification gate or targeted checks that prove the bar, what remains unverified and why; for bug fixes, the root cause, where the fault lived, and why it is a proper fix there rather than a symptom mask. Research citations and computed values land here when they changed a decision. Summarize the evidence; don't log every command.
    - Open items, only when unresolved: open findings, including pre-existing bugs and security, license, or dependency issues, plus recommended next steps not covered above. Approved deferrals stay in Todos.
    - Measurements, only for optimization work: baseline, after numbers, target, and spread.
    - Checks, only when applicable: dependency, license, and security results, including any exception, plus references to standalone audit, vulnerability, or incident reports instead of copying them. Open findings go under Open items.
