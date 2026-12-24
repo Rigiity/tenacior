@@ -24,13 +24,14 @@ Correct is a judgment about the code's behavior and approach: it performs the ta
 
 ## Verify the quality bar
 
-- No shortcuts: look for the hacky fix, the brittle special case, the TODO left where the work should be, the edge case handled by hope.
+- Bug fixes must be proper fixes, not band-aids: correct the faulty logic or invariant where it broke, not the symptom where it surfaced (see `debugging`).
+- No shortcuts: look for the hacky fix, the brittle special case, the symptom-site band-aid that leaves the faulty producer intact, the TODO left where the work should be, the edge case handled by hope.
 - Error paths behave as well as happy paths and produce actionable messages (see `error-ux`).
 - If tests were part of the task, confirm they're genuine correctness tests, not green decorations, and that edited tests were re-proven with `mutation-checks` (see `rotten-tests`).
 
 ## Report
 
-State plainly: the verification gate and the targeted checks that prove the bar (what ran, what was traced), and anything that could not be verified and why. Summarize the evidence; a command belongs in the report when its result supports a verdict or changed a decision, not as a running log. Mutation results list survivors and dispositions rather than every mutant. For a bug fix, state the root cause and why the fix addresses it. If something's wrong, it's not a failed task to hide; report it and fix it or flag it.
+State plainly: the verification gate and the targeted checks that prove the bar (what ran, what was traced), and anything that could not be verified and why. Summarize the evidence; a command belongs in the report when its result supports a verdict or changed a decision, not as a running log. Mutation results list survivors and dispositions rather than every mutant. For a bug fix, state the root cause, where the fault lived, and why it is a proper fix there rather than a symptom mask. If something's wrong, it's not a failed task to hide; report it and fix it or flag it.
 
 ## Next in the chain
 

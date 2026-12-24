@@ -3,7 +3,7 @@ name: debugging
 description: "Track down a bug's root cause and fix it properly. Reproduce, isolate, diagnose, then fix and prove it."
 ---
 
-Bugs are fixed at the root cause or not at all. A patch that silences a symptom moves the bug somewhere harder to find. Work through these phases in order; skipping ahead is how hours get wasted fixing the wrong thing.
+Bugs are fixed at the root cause or not at all. A proper fix corrects the faulty logic or invariant where it is broken. A band-aid compensates for the invalid state where it surfaces: it silences the symptom and leaves the bug in place, somewhere harder to find. Work through these phases in order; skipping ahead is how hours get wasted fixing the wrong thing.
 
 ## Phase 1: Reproduce it reliably
 
@@ -20,15 +20,17 @@ Bugs are fixed at the root cause or not at all. A patch that silences a symptom 
 
 ## Phase 3: Name the root cause
 
-- Before writing any fix, state the root cause in one sentence: "X happens because Y assumption is violated at Z." If you can't say it, you haven't found it yet.
+- Before writing any fix, state the root cause in one sentence: "X happens because Y assumption is violated at Z." Z is where the faulty assumption lives, not where the failure became visible. If you can't say it, you haven't found it yet.
 - Distinguish cause from trigger. The trigger is the input that exposes it; the cause is why the code can't handle that input.
 
-## Phase 4: Fix and prove
+## Phase 4: Fix it properly and prove it
 
-- Fix the cause, not the observed instance. If the same flawed assumption exists at other call sites, check them too.
-- Prove it: run the original repro, confirm it now behaves correctly, and confirm you didn't just change the symptom (try variations of the failing input, not only the exact one).
+- Apply a proper fix where the cause lives. The edit belongs where the invalid state is created (the producer, the callee, the decision that allowed it), not where it becomes visible (the caller, the consumer, the display layer). If the state is legal at that boundary, fix the code that mishandled it instead.
+- A proper fix makes the invalid state impossible, not invisible. A guard, clamp, retry, catch, default, or input-specific special case at the point of failure is a band-aid when the faulty code can still produce the invalid state.
+- If the same flawed assumption exists at other call sites, check them too.
+- Prove it: run the original repro, confirm it now behaves correctly, try variations of the failing input (not only the exact one), and confirm the fault is addressed at its source rather than merely masked at the point of failure. A patch that only satisfies the repro is overfitting the test; ask what held-out input would still break it.
 - Write a regression test from your minimal repro that fails on the unfixed code. If it would pass on the broken version, it tests nothing.
-- Report what the root cause was and why the fix addresses it, so the explanation can be checked.
+- Report what the root cause was, where the fault lived, and why the fix corrects it there instead of masking the symptom, so the explanation can be checked.
 
 ## When you're stuck
 
